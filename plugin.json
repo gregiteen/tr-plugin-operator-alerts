@@ -1,0 +1,126 @@
+{
+  "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
+  "id": "operator-alerts",
+  "name": "Panic Room",
+  "version": "1.0.0",
+  "description": "Send operator alerts over desktop, email (SMTP2GO), SMS (Telnyx), webhook and issue-tracker alerts with dedupe, quiet hours and delivery evidence. Keys come from the secret store; recipients from config.",
+  "author": "Total Recall",
+  "license": "MIT",
+  "use_cases": [
+    "alerting"
+  ],
+  "cli": {
+    "command": "alerts",
+    "handler": "./cli.mjs",
+    "subcommands": [
+      {
+        "name": "send",
+        "description": "Send an alert (--dry-run to resolve config without sending)"
+      },
+      {
+        "name": "test",
+        "description": "Dry-run every configured channel"
+      },
+      {
+        "name": "config",
+        "description": "Show the merged notify config"
+      },
+      {
+        "name": "log",
+        "description": "Recent sends from the ledger"
+      }
+    ]
+  },
+  "card_face": {
+    "skin": "winamp-classic",
+    "theme": "vibrant",
+    "headline": "Multi-Channel Push & Escalation",
+    "primary_color": "#ef4444",
+    "secondary_color": "#7f1d1d",
+    "accent_color": "#f87171",
+    "touch_layout": "comfortable",
+    "interactive": true,
+    "quick_actions": [
+      {
+        "subcommand": "send",
+        "label": "SEND",
+        "icon": "⚙️"
+      },
+      {
+        "subcommand": "test",
+        "label": "TEST",
+        "icon": "▶"
+      },
+      {
+        "subcommand": "config",
+        "label": "CONFIG",
+        "icon": "⚙️"
+      },
+      {
+        "subcommand": "log",
+        "label": "LOG",
+        "icon": "⚙️"
+      }
+    ],
+    "metrics": [
+      {
+        "label": "KBPS",
+        "value": "320"
+      },
+      {
+        "label": "VER",
+        "value": "v1.0.0"
+      },
+      {
+        "label": "CH",
+        "value": "STEREO"
+      },
+      {
+        "label": "STATUS",
+        "value": "ONLINE"
+      }
+    ]
+  },
+  "ui": {
+    "elements": [
+      {
+        "id": "card",
+        "kind": "card",
+        "tag": "tr-operator-alerts-card",
+        "module": "ui/card.js",
+        "description": "Operator Alerts Card Face"
+      }
+    ]
+  },
+  "auth": {
+    "plugin": "auth",
+    "methods": [
+      "passkey",
+      "google-oauth2"
+    ],
+    "session_verification": true
+  },
+  "deploy": {
+    "targets": [
+      "ssss-app",
+      "nextjs",
+      "react",
+      "flask"
+    ],
+    "required_ssss_version": ">=0.9.3",
+    "access_grants": [
+      "auth:session:verify",
+      "ssss:vault:read",
+      "ssss:vault:write",
+      "ssss:events:append"
+    ]
+  },
+  "branding": {
+    "name": "Panic Room",
+    "wordmark": "[PANIC//ROOM]",
+    "color": "#ef4444",
+    "background": "#18181b",
+    "accent": "#f97316",
+    "badge": "Dispatches"
+  }
+}

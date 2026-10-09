@@ -1,0 +1,15 @@
+{
+  "name": "tr-plugin-operator-alerts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Send operator alerts over desktop, email (SMTP2GO), SMS (Telnyx), webhook and issue-tracker alerts with dedupe, quiet hours and delivery evidence. Keys come from the secret store; recipients from config.",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "total-recall-brain": "^3.35.0",
+    "vitest": "^4.1.10"
+  },
+  "license": "MIT"
+}
