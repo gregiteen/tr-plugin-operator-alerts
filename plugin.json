@@ -116,11 +116,11 @@
     ]
   },
   "branding": {
-    "name": "Panic Room",
-    "wordmark": "[PANIC//ROOM]",
+    "name": "Strobe Alerts",
+    "wordmark": "[STROBE//ALERT]",
     "color": "#ef4444",
-    "background": "#18181b",
-    "accent": "#f97316",
+    "background": "#0c0a09",
+    "accent": "#f59e0b",
     "badge": "Dispatches"
   }
 }
