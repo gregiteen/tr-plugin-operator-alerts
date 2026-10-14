@@ -25,8 +25,8 @@
       },
       {
         "name": "config",
-        "description": "Show the merged notify config",
-        "effect": "read"
+        "description": "Read merged settings or save channel settings through SSSS",
+        "effect": "write"
       },
       {
         "name": "log",

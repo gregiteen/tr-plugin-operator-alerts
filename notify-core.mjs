@@ -10,20 +10,43 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { readAuthSecret } from './auth-client.mjs';
+import { PluginStateStore } from './ssss-store.mjs';
 
 const run = promisify(execFile);
 const HOME_DIR = process.env.TR_NOTIFY_HOME || path.join(os.homedir(), '.total-recall', 'notifications');
 const LEDGER = path.join(HOME_DIR, 'sent.jsonl');
-const LOG = path.join(HOME_DIR, 'notification-log.md');
+const ledger = new PluginStateStore(LEDGER, 'operator-alerts');
+const settings = new PluginStateStore(path.join(HOME_DIR, 'config.json'), 'operator-alerts');
+const history = new PluginStateStore(path.join(HOME_DIR, 'notification-history.jsonl'), 'operator-alerts');
+const LOG = history.documentPath;
+export function readNotificationLedger() { const rows = ledger.read([]); if (!Array.isArray(rows)) throw new Error('Invalid notification ledger'); return rows; }
+function validateSettings(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Notification configuration must be an object');
+  for (const [channel, cfg] of Object.entries(value)) {
+    if (!Object.hasOwn(ADAPTERS, channel) || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('Invalid notification channel configuration');
+    for (const [key, item] of Object.entries(cfg)) {
+      if (['key', 'token', 'password', 'api_key', 'url'].includes(key)) throw new Error('Store credentials and private webhook URLs through auth and reference their secret names');
+      if (key.endsWith('_secret') && (typeof item !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(item))) throw new Error('Invalid auth credential reference');
+    }
+  }
+  return value;
+}
+export function setNotificationChannel(channel, config) {
+  const current = settings.read({});
+  const updated = validateSettings({ ...current, [channel]: config });
+  settings.write(updated); return updated;
+}
 
 function readJson(p) {
-  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return {}; }
+  try { return validateSettings(JSON.parse(fs.readFileSync(p, 'utf8'))); }
+  catch (error) { if (error.code === 'ENOENT') return {}; throw new Error(`Notification configuration is unreadable: ${p}`, { cause: error }); }
 }
 
 export function loadConfig(cwd = process.cwd(), explicit = null) {
   const layers = [
-    readJson(path.join(HOME_DIR, 'config.json')),
+    validateSettings(settings.read({})),
     readJson(path.join(cwd, '.agent', 'notify.json')),
     explicit ? readJson(explicit) : {},
   ];
@@ -160,25 +183,16 @@ function inQuietHours(spec, now = new Date()) {
 }
 
 function sentBefore(eventId, channel) {
-  if (!eventId || !fs.existsSync(LEDGER)) return false;
-  return fs.readFileSync(LEDGER, 'utf8').split('\n').some((l) => {
-    try { const r = JSON.parse(l); return r.event_id === eventId && r.channel === channel && r.status === 'accepted'; } catch { return false; }
-  });
+  if (!eventId) return false;
+  return readNotificationLedger().some(row => row.event_id === eventId && row.channel === channel && row.status === 'accepted');
 }
 
 function record(entry) {
-  fs.mkdirSync(HOME_DIR, { recursive: true });
-  fs.appendFileSync(LEDGER, JSON.stringify(entry) + '\n');
+  ledger.append(entry);
 }
 
 function logMarkdown(title, message, results, severity, source) {
-  try {
-    fs.mkdirSync(HOME_DIR, { recursive: true });
-    const summary = results.map((r) => `${r.channel}:${r.status}`).join(', ');
-    const entry = `### [${new Date().toISOString()}] ${title}\n> ${message}\n\n*${[severity, source].filter(Boolean).join(' · ')} | ${summary}*\n\n---\n\n`;
-    const old = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '';
-    fs.writeFileSync(LOG, entry + old);
-  } catch { /* the log never blocks an alert */ }
+  history.append({ timestamp: new Date().toISOString(), title, message, results, severity, source });
 }
 
 export async function sendNotification(opts) {
@@ -187,6 +201,7 @@ export async function sendNotification(opts) {
     dry = false, quietHours = null, cwd = process.cwd(), config = null,
   } = opts;
   const cfg = config || loadConfig(cwd);
+  if (!dry) { readNotificationLedger(); history.read([]); } // Resolve persistence before any external submission.
   const critical = severity === 'critical' || severity === 'high';
   const quiet = !critical && inQuietHours(quietHours);
   const results = [];
@@ -195,16 +210,15 @@ export async function sendNotification(opts) {
     if (!ADAPTERS[channel]) { results.push({ ...base, status: 'failed', error: 'unknown channel' }); continue; }
     if (quiet && channel !== 'os') { results.push({ ...base, status: 'suppressed', reason: 'quiet-hours' }); continue; }
     if (!dry && sentBefore(eventId, channel)) { results.push({ ...base, status: 'duplicate' }); continue; }
+    let row;
     try {
       const r = await ADAPTERS[channel]({ title, message, eventId, severity, source }, cfg[channel] || {}, { dry, cwd, source });
-      const row = { ...base, status: r.stub ? 'stub' : dry ? 'dry-run' : 'accepted', ...r };
-      results.push(row);
-      if (!dry && !r.stub) record({ ...row, channel, event_id: eventId });
+      row = { ...base, status: r.stub ? 'stub' : dry ? 'dry-run' : 'accepted', ...r };
     } catch (e) {
-      const row = { ...base, status: 'failed', error: String(e.message || e) };
-      results.push(row);
-      if (!dry) record(row);
+      row = { ...base, status: 'failed', error: String(e.message || e) };
     }
+    results.push(row);
+    if (!dry && row.status !== 'stub') record(row); // Persistence failures cannot relabel an accepted provider submission as failed.
   }
   if (!dry) logMarkdown(title, message, results, severity, source);
   return results;

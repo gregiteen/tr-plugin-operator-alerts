@@ -1,12 +1,11 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { sendNotification, loadConfig } from './notify-core.mjs';
+import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel } from './notify-core.mjs';
 
 const USAGE = `usage:
   total-recall alerts send --title T --message M [--channels os,email,sms,webhook,github] [--event-id ID]
                                   [--severity info|high|critical] [--source S] [--quiet-hours 22-7] [--config file] [--dry-run]
   total-recall alerts test [--channels ...]     dry-run every configured channel
   total-recall alerts config                    show the merged config (secret names only)
+  total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
   total-recall alerts log [--limit N]           recent sends from the ledger`;
 
 function flags(args) {
@@ -24,6 +23,7 @@ export async function run(argv = []) {
   const args = Array.isArray(argv) ? argv.slice(3) : [];
   const sub = args[0] || 'help';
   const a = flags(args.slice(1));
+  if (sub === 'config' && a._[0] === 'set') { console.log(JSON.stringify(setNotificationChannel(a._[1], JSON.parse(a._[2])))); return; }
   const config = loadConfig(process.cwd(), a.config || null);
 
   if (sub === 'config') {
@@ -31,10 +31,7 @@ export async function run(argv = []) {
     return;
   }
   if (sub === 'log') {
-    const home = process.env.TR_NOTIFY_HOME || path.join(process.env.HOME || '', '.total-recall', 'notifications');
-    const file = path.join(home, 'sent.jsonl');
-    const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
-    console.log(lines.slice(-Number(a.limit || 20)).join('\n'));
+    console.log(readNotificationLedger().slice(-Number(a.limit || 20)).map(row => JSON.stringify(row)).join('\n'));
     return;
   }
   if (sub === 'send' || sub === 'test') {

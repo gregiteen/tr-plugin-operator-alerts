@@ -100,3 +100,29 @@ describe('operator-alerts manifest', () => {
   });
 });
 
+it('native settings persist and authored invalid configuration fails explicitly', async () => {
+  const { loadConfig, setNotificationChannel } = await core();
+  setNotificationChannel('email', config.email);
+  expect(loadConfig(home)).toMatchObject({ email: config.email });
+  expect(fs.existsSync(path.join(home, 'config.json'))).toBe(false);
+  fs.mkdirSync(path.join(home, '.agent'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.agent/notify.json'), 'invalid-json');
+  expect(() => loadConfig(home)).toThrow(/unreadable/);
+});
+
+it('uses native append-only ledger/history and refuses persistence failure before sending', async () => {
+  const { sendNotification, readNotificationLedger } = await core();
+  const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: { succeeded: 1 } }), { status: 200 }));
+  await sendNotification({ title: 'title', message: 'message', channels: ['email'], config });
+  expect(readNotificationLedger()[0].status).toBe('accepted');
+  expect(fs.existsSync(path.join(home, 'sent.jsonl'))).toBe(false);
+  expect(fs.existsSync(path.join(home, '.ssss/operator-alerts'))).toBe(true);
+  fs.writeFileSync(path.join(home, 'notification-history.jsonl'), 'legacy');
+  // An imported canonical history is authoritative; this fixture instead corrupts its document to verify fail-closed sending.
+  const { PluginStateStore } = await import('./ssss-store.mjs');
+  const store = new PluginStateStore(path.join(home, 'notification-history.jsonl'), 'operator-alerts');
+  fs.writeFileSync(store.documentPath, 'corrupt');
+  await expect(sendNotification({ title: 'title', message: 'message', channels: ['email'], config })).rejects.toThrow();
+  expect(f).toHaveBeenCalledTimes(1);
+});
+
