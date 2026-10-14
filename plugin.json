@@ -99,5 +99,9 @@
   "status": {
     "command": "config",
     "refresh_seconds": 60
+  },
+  "distribution": {
+    "tier": "official",
+    "license": "open"
   }
 }
