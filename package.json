@@ -8,7 +8,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "total-recall-brain": "^3.35.0",
+    "total-recall-brain": "^3.39.1",
     "vitest": "^4.1.10"
   },
   "license": "MIT"

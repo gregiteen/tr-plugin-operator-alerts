@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+vi.mock('./auth-client.mjs', () => ({ readAuthSecret: vi.fn(() => 'auth-fixture-key') }));
 let home;
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'notify-'));
   process.env.TR_NOTIFY_HOME = home;
-  process.env.NOTIFY_TEST_KEY = 'k-123';
+  process.env.NOTIFY_TEST_KEY = 'ignored-ambient';
   vi.resetModules();
 });
 afterEach(() => {
@@ -44,8 +45,8 @@ describe('operator-alerts core', () => {
     expect(a[0]).toMatchObject({ status: 'accepted', provider_id: 'e1' });
     expect(b[0].status).toBe('duplicate');
     expect(f).toHaveBeenCalledTimes(1);
-    expect(f.mock.calls[0][1].headers['X-Smtp2go-Api-Key']).toBe('k-123');
-    expect(f.mock.calls[0][1].body).not.toContain('k-123');
+    expect(f.mock.calls[0][1].headers['X-Smtp2go-Api-Key']).toBe('auth-fixture-key');
+    expect(f.mock.calls[0][1].body).not.toContain('auth-fixture-key');
   });
 
   it('reports provider failure and keeps going on other channels', async () => {

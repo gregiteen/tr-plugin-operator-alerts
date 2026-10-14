@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { readAuthSecret } from './auth-client.mjs';
 
 const run = promisify(execFile);
 const HOME_DIR = process.env.TR_NOTIFY_HOME || path.join(os.homedir(), '.total-recall', 'notifications');
@@ -35,13 +36,7 @@ export function loadConfig(cwd = process.cwd(), explicit = null) {
 
 async function secret(name, cwd) {
   if (!name) return null;
-  if (process.env[name]) return process.env[name];
-  try {
-    const { stdout } = await run('total-recall', ['secret', 'get', name], { cwd, maxBuffer: 1 << 20 });
-    return stdout.trim() || null;
-  } catch {
-    return null;
-  }
+  return readAuthSecret(name);
 }
 
 /** A recipient is a literal (contains @ or starts with +) or `secret:NAME`. */

@@ -1,9 +1,9 @@
 {
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "operator-alerts",
-  "name": "Panic Room",
-  "version": "1.0.0",
-  "description": "Send operator alerts over desktop, email (SMTP2GO), SMS (Telnyx), webhook and issue-tracker alerts with dedupe, quiet hours and delivery evidence. Keys come from the secret store; recipients from config.",
+  "name": "Operator Alerts",
+  "version": "1.1.0",
+  "description": "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours.",
   "author": "Total Recall",
   "license": "MIT",
   "use_cases": [
@@ -15,69 +15,43 @@
     "subcommands": [
       {
         "name": "send",
-        "description": "Send an alert (--dry-run to resolve config without sending)"
+        "description": "Send an alert (--dry-run to resolve config without sending)",
+        "effect": "send"
       },
       {
         "name": "test",
-        "description": "Dry-run every configured channel"
+        "description": "Dry-run every configured channel",
+        "effect": "read"
       },
       {
         "name": "config",
-        "description": "Show the merged notify config"
+        "description": "Show the merged notify config",
+        "effect": "read"
       },
       {
         "name": "log",
-        "description": "Recent sends from the ledger"
+        "description": "Recent sends from the ledger",
+        "effect": "read"
       }
     ]
   },
   "card_face": {
-    "skin": "winamp-classic",
-    "theme": "vibrant",
-    "headline": "Multi-Channel Push & Escalation",
-    "primary_color": "#ef4444",
-    "secondary_color": "#7f1d1d",
-    "accent_color": "#f87171",
+    "skin": "ochre-carbon-dispatcher",
+    "theme": "ochre",
+    "headline": "Operator Notification Dispatcher",
+    "primary_color": "#ea580c",
+    "secondary_color": "#18181b",
+    "accent_color": "#f97316",
     "touch_layout": "comfortable",
     "interactive": true,
     "quick_actions": [
       {
-        "subcommand": "send",
-        "label": "SEND",
-        "icon": "⚙️"
-      },
-      {
         "subcommand": "test",
-        "label": "TEST",
-        "icon": "▶"
+        "label": "TEST DISPATCH"
       },
       {
         "subcommand": "config",
-        "label": "CONFIG",
-        "icon": "⚙️"
-      },
-      {
-        "subcommand": "log",
-        "label": "LOG",
-        "icon": "⚙️"
-      }
-    ],
-    "metrics": [
-      {
-        "label": "KBPS",
-        "value": "320"
-      },
-      {
-        "label": "VER",
-        "value": "v1.0.0"
-      },
-      {
-        "label": "CH",
-        "value": "STEREO"
-      },
-      {
-        "label": "STATUS",
-        "value": "ONLINE"
+        "label": "CHANNELS"
       }
     ]
   },
@@ -88,7 +62,7 @@
         "kind": "card",
         "tag": "tr-operator-alerts-card",
         "module": "ui/card.js",
-        "description": "Operator Alerts Card Face"
+        "description": "Operator Alerts Dispatcher Card Face"
       }
     ]
   },
@@ -116,11 +90,14 @@
     ]
   },
   "branding": {
-    "name": "Strobe Alerts",
-    "wordmark": "[STROBE//ALERT]",
-    "color": "#ef4444",
-    "background": "#0c0a09",
-    "accent": "#f59e0b",
-    "badge": "Dispatches"
+    "name": "Operator Alerts",
+    "color": "#ea580c",
+    "accent": "#f97316",
+    "badge": "Operator Dispatch",
+    "font": "space-grotesk"
+  },
+  "status": {
+    "command": "config",
+    "refresh_seconds": 60
   }
 }
