@@ -36,8 +36,6 @@
     ]
   },
   "card_face": {
-    "skin": "ochre-carbon-dispatcher",
-    "theme": "ochre",
     "headline": "Operator Notification Dispatcher",
     "primary_color": "#ea580c",
     "secondary_color": "#18181b",
