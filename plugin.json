@@ -101,26 +101,5 @@
   "distribution": {
     "tier": "official",
     "license": "open"
-  },
-  "card_layout": {
-    "template": "inbox",
-    "regions": [
-      {
-        "widget": "status",
-        "title": "Status"
-      },
-      {
-        "widget": "live",
-        "title": "Live view"
-      },
-      {
-        "widget": "actions",
-        "title": "Commands"
-      },
-      {
-        "widget": "activity",
-        "title": "Recent activity"
-      }
-    ]
   }
 }
