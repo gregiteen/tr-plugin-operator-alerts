@@ -153,7 +153,23 @@ const ADAPTERS = {
     await post(url, { content: `**${title}**`, embeds: [embed] });
     return { accepted: true };
   },
-  async telegram() { return { stub: true, note: 'telegram adapter not implemented' }; },
+  // Telegram Bot API. This was a one-line stub, so the channel the config already declared
+  // (key_secret TELEGRAM_BOT_TOKEN, to secret:TELEGRAM_ALLOWED_USERS) never sent anything and
+  // every caller that wanted Greg on Telegram had to hand-roll its own sender. Recipients come
+  // from config exactly like the other adapters; nothing is hardcoded here.
+  async telegram({ title, message, eventId, severity, source }, cfg, ctx) {
+    const token = await need(cfg, 'key_secret', ctx.cwd, 'telegram');
+    const chat = await need(cfg, 'to', ctx.cwd, 'telegram');
+    if (ctx.dry) return { dry: true, to: chat };
+    const text = `${title}\n\n${message}${severity || source ? `\n\n(${severity || 'info'} · ${source || 'alert'})` : ''}`;
+    const body = { chat_id: chat, text, disable_notification: cfg.silent === true };
+    // HTML is used by the callers that send links; plain text parses fine either way, so it is only
+    // set when the config asks for it.
+    if (cfg.parse_mode) body.parse_mode = cfg.parse_mode;
+    const r = await post(`https://api.telegram.org/bot${token}/sendMessage`, body);
+    if (!r?.ok) throw new Error(`telegram: not accepted ${JSON.stringify(r).slice(0, 200)}`);
+    return { accepted: true, provider_id: r?.result?.message_id };
+  },
   async expo() { return { stub: true, note: 'expo adapter not implemented' }; },
 
   async webhook({ title, message, eventId, severity, source }, cfg, ctx) {
