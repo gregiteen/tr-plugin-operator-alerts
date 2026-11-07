@@ -3,7 +3,7 @@
 Operator alerts from agents, scripts and scheduled tasks.
 
 **Channels:** `os` (terminal-notifier, osascript, notify-send), `email`
-(SMTP2GO), `sms` (Telnyx), `webhook`, `github`. `slack` and `discord` require an Auth-backed webhook URL reference. Unsupported channels return a failed result.
+(SMTP2GO), `sms` (Telnyx), `telegram` (Bot API), `webhook`, `github`. `slack` and `discord` require an Auth-backed webhook URL reference. Unsupported channels return a failed result.
 
 **Config** (later wins): `~/.total-recall/notifications/config.json`,
 `<repo>/.agent/notify.json`, `--config <file>`.

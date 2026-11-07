@@ -70,6 +70,31 @@ describe('operator-alerts core', () => {
     expect(crit[0].status).toBe('accepted');
   });
 
+  it('sends through the Telegram Bot API with auth-resolved credentials', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true, result: { message_id: 5368 } }), { status: 200 }));
+    const { sendNotification } = await core();
+    const telegram = { telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345', silent: true } };
+    const r = await sendNotification({ title: 't', message: 'm', channels: ['telegram'], severity: 'high', source: 'spec', config: telegram });
+    expect(r[0]).toMatchObject({ status: 'accepted', provider_id: 5368 });
+    expect(f.mock.calls[0][0]).toBe('https://api.telegram.org/botauth-fixture-key/sendMessage');
+    const body = JSON.parse(f.mock.calls[0][1].body);
+    expect(body).toMatchObject({ chat_id: '12345', disable_notification: true });
+    expect(body.text).toContain('high · spec');
+    expect(f.mock.calls[0][1].body).not.toContain('auth-fixture-key');
+  });
+
+  it('a Telegram dry run sends nothing and an unverifiable answer fails', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 }));
+    const { sendNotification } = await core();
+    const telegram = { telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345' } };
+    const dry = await sendNotification({ title: 't', message: 'm', channels: ['telegram'], dry: true, config: telegram });
+    expect(dry[0].status).toBe('dry-run');
+    expect(f).not.toHaveBeenCalled();
+    const r = await sendNotification({ title: 't', message: 'm', channels: ['telegram'], config: telegram });
+    expect(r[0].status).toBe('failed');
+    expect(r[0].error).toBe('Telegram acceptance could not be verified');
+  });
+
   it('unavailable channels send nothing and are not recorded', async () => {
     const f = vi.spyOn(globalThis, 'fetch');
     const { sendNotification } = await core();

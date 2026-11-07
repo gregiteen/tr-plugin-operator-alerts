@@ -25,7 +25,7 @@ export function readNotificationLedger() { const rows = ledger.read([]); if (!Ar
 function validateSettings(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Notification configuration must be an object');
   for (const [channel, cfg] of Object.entries(value)) {
-    if ((!Object.hasOwn(ADAPTERS, channel) && !['telegram', 'expo'].includes(channel)) || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('Invalid notification channel configuration');
+    if ((!Object.hasOwn(ADAPTERS, channel) && channel !== 'expo') || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('Invalid notification channel configuration');
     for (const [key, item] of Object.entries(cfg)) {
       if (['key', 'token', 'password', 'api_key', 'url'].includes(key)) throw new Error('Store credentials and private webhook URLs through auth and reference their secret names');
       if (key.endsWith('_secret') && (typeof item !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(item))) throw new Error('Invalid auth credential reference');
@@ -164,6 +164,23 @@ const ADAPTERS = {
     if (!receipt?.id) throw new Error('Discord acceptance could not be verified');
     return { accepted: true };
   },
+
+  // Telegram Bot API. Recipients and credentials come from config exactly like the other
+  // adapters (key_secret TELEGRAM_BOT_TOKEN, to secret:TELEGRAM_ALLOWED_USERS); nothing is hardcoded.
+  async telegram({ title, message, severity, source }, cfg, ctx) {
+    const chat = await need(cfg, 'to', ctx.cwd, 'telegram');
+    if (ctx.dry) return { dry: true, to: chat };
+    const token = await need(cfg, 'key_secret', ctx.cwd, 'telegram');
+    const text = `${title}\n\n${message}${severity || source ? `\n\n(${severity || 'info'} · ${source || 'alert'})` : ''}`;
+    const body = { chat_id: chat, text, disable_notification: cfg.silent === true };
+    // HTML is used by the callers that send links; plain text parses fine either way, so it is only
+    // set when the config asks for it.
+    if (cfg.parse_mode) body.parse_mode = cfg.parse_mode;
+    const r = await post(`https://api.telegram.org/bot${token}/sendMessage`, body, {}, ctx);
+    if (!r?.ok || !r?.result?.message_id) throw new Error('Telegram acceptance could not be verified');
+    return { accepted: true, provider_id: r.result.message_id };
+  },
+
   async webhook({ title, message, eventId, severity, source }, cfg, ctx) {
     if (!cfg.url_secret) throw new Error('Webhook requires an Auth URL reference');
     if (ctx.dry) return { dry: true };
