@@ -355,7 +355,7 @@ Composed commands: run `total-recall composable-cli library --json` or `total-re
 - **hermes** v0.3.1 · active · `total-recall hermes`: Check whether the Hermes gateway is up on any machine; Start, stop or restart the Hermes gateway; Refresh Hermes's keys from the auth store; Wire Hermes to Total Recall on a machine; Rebuild a broken Hermes install.
 - **image-generator** v0.1.3 · active · `total-recall image-generator`: Generate an image; List image models and providers; Track or cancel an image job.
 - **maps** v0.1.3 · active · `total-recall maps`: Turn an address into coordinates, or coordinates into an address; Search for places; Get a route between locations.
-- **marketing** v0.1.1 · active · `total-recall marketing`: Check copy against brand rules; Audit a page's SEO and social tags; Check UTM links and campaigns.
+- **marketing** v0.1.2 · active · `total-recall marketing`: Check copy against brand rules; Audit a page's SEO and social tags; Check UTM links and campaigns.
 - **mesh** v0.2.8 · active · `total-recall mesh`: Run a command on another machine; Copy a file to another machine; Check or enroll machines on the mesh; Mesh access, policy and the control server.
 - **meta-harness** v0.3.4 · active · `total-recall meta-harness`: Run work in another agent harness; Choose which harness takes a task; Check harness versions, sign-in and quota; Read a harness's official documentation.
 - **okf** v0.1.1 · active · `total-recall okf`: Validate Open Knowledge Framework documents; Export or import a portable memory bundle.
@@ -372,7 +372,7 @@ Composed commands: run `total-recall composable-cli library --json` or `total-re
 - **system-monitor** v1.1.4 · active · `total-recall system-monitor`: Check a machine's load and memory; Compare resources across the mesh.
 - **text** v0.1.2 · active · `total-recall text`: Send or read SMS and MMS; Manage numbers and message threads; Check message delivery.
 - **tickets** v0.1.2 · active · `total-recall tickets`: Manage ticket tiers and inventory; Hold, issue or scan tickets; Create a QR or wallet pass.
-- **tr-transcribe** v0.1.3 · active · `total-recall tr-transcribe`: Transcribe an audio file.
+- **tr-transcribe** v0.1.4 · active · `total-recall tr-transcribe`: Transcribe an audio file.
 - **translator** v0.1.3 · active · `total-recall translator`: Find untranslated strings; Translate content into a project's locales.
 - **user-automations** v1.0.4 · active · `total-recall user-automations`: List scheduled tasks and automations across the mesh; Check an automation's real outcome; Cancel a pending local task.
 
