@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "runId": "caaa2390-1c63-4a32-96cf-006e774a5da0",
+  "mode": "update",
+  "phase": "generating",
+  "startedAt": "2026-11-07T04:00:43.392Z",
+  "language": "en",
+  "languageChanged": false,
+  "requiredRewritePages": [],
+  "initialPages": [
+    "/openwiki/quickstart.md"
+  ],
+  "sourceFingerprint": "sha256:16830f00bb7361bc9542f3cc12cc02f59b7f7a0b69e23e28ab1d4dcc26b236d9",
+  "targetGitHead": "c2509b4683854fe51fd7793a5d27f34aafbdaf32",
+  "actor": {
+    "producerActor": "openwiki/0.7.3",
+    "metadataModel": "deepseek/deepseek-chat"
+  },
+  "previousLastUpdate": {
+    "updatedAt": "2026-11-05T02:32:49.447Z",
+    "command": "init",
+    "model": "deepseek/deepseek-chat",
+    "status": "interrupted",
+    "language": "en"
+  },
+  "beforeContentSnapshot": "a348fff8815812b65e0a94f04d0e363ffa3f835fc9757489b6258472d60ef342",
+  "preparedWiki": {
+    "generatedProvenance": [
+      {
+        "page": "/openwiki/quickstart.md",
+        "bodyHash": "e1125221e26763469b29c8e25b447b821a276d0361a3dc900ae16ac27403fe66",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-05T02:30:16.867Z"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "pages": [
+      {
+        "id": "02bce580-7d4a-46f0-bb5e-6f8b94295c60",
+        "path": "/openwiki/architecture/core-system.md",
+        "title": "Core System Architecture",
+        "purpose": "Document the core system architecture, including main components, data flows, and integration points",
+        "seedPaths": [
+          "alerts.spec.mjs",
+          "cli.mjs",
+          "notify-core.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/ssss-system.md",
+          "/openwiki/workflows/notification-workflow.md"
+        ],
+        "instructions": [],
+        "status": "complete",
+        "completedBy": "openwiki/0.7.3"
+      },
+      {
+        "id": "74283d93-2554-408e-a587-3ed22d97d8a5",
+        "path": "/openwiki/architecture/ssss-system.md",
+        "title": "SSSS System Architecture",
+        "purpose": "Document the SSSS (Skill Specification and System) architecture, including core components, skill management, and execution flows",
+        "seedPaths": [
+          "skills/ssss/SKILL.md",
+          "skills/ssss/core/SKILL.md",
+          "skills/ssss/core/references/ssss-spec.md"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/core-system.md",
+          "/openwiki/workflows/skill-deployment.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "0b32fdfb-7edb-4329-93a1-f6a9f5a17f01",
+        "path": "/openwiki/integrations/auth-integration.md",
+        "title": "Auth Integration",
+        "purpose": "Document the authentication and authorization integration used by notification services",
+        "seedPaths": [
+          "auth-client.mjs",
+          "auth-client.spec.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/workflows/notification-workflow.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "2a8cf896-253b-4370-956c-db381bf28438",
+        "path": "/openwiki/testing/skill-validation.md",
+        "title": "Skill Validation",
+        "purpose": "Document the testing and validation process for SSSS skills",
+        "seedPaths": [
+          "skills/ssss/evals/maintain.test.mjs",
+          "skills/ssss/scripts/validate-schema.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/workflows/skill-deployment.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "53307cf2-2ce9-438c-9d3f-c71ec89cbf10",
+        "path": "/openwiki/workflows/notification-workflow.md",
+        "title": "Notification Workflow",
+        "purpose": "Document the end-to-end notification processing workflow, from event ingestion to delivery",
+        "seedPaths": [
+          "alerts.spec.mjs",
+          "auth-client.mjs",
+          "notify-core.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/core-system.md",
+          "/openwiki/integrations/auth-integration.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "82668ed3-b931-4b71-b93b-4fa6835abc65",
+        "path": "/openwiki/workflows/skill-deployment.md",
+        "title": "Skill Deployment Workflow",
+        "purpose": "Document the process for developing, testing, and deploying new skills to the SSSS system",
+        "seedPaths": [
+          "skills/ssss/core/scripts/maintain.mjs",
+          "skills/ssss/scripts/validate-schema.mjs",
+          "skills/ssss/subagents/audit-ssss-contract.md"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/ssss-system.md",
+          "/openwiki/testing/skill-validation.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "433a365a-f296-4518-9d80-dbc49d8a0bec",
+        "path": "/openwiki/quickstart.md",
+        "title": "Quickstart",
+        "purpose": "Provide a high-level overview of the repository's architecture, key systems, and workflows to help onboard new developers",
+        "seedPaths": [
+          "AGENTS.md",
+          "INSTRUCTIONS.md",
+          "README.md",
+          "docs/projects/README.md"
+        ],
+        "relatedPages": [],
+        "instructions": [],
+        "status": "pending"
+      }
+    ],
+    "deletePages": []
+  }
+}

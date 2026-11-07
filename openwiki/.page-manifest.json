@@ -1,12 +1,19 @@
 {
   "schemaVersion": 1,
   "pages": {
+    "/openwiki/architecture/core-system.md": {
+      "pageVersion": "sha256:5c52eea95429eb85fb98b6d36209456a1ca0e14db3e00d7293ec7797552aa18c",
+      "completedBy": "openwiki/0.7.3",
+      "completedRunId": "caaa2390-1c63-4a32-96cf-006e774a5da0",
+      "gitHead": "c2509b4683854fe51fd7793a5d27f34aafbdaf32",
+      "sourceFingerprint": "sha256:16830f00bb7361bc9542f3cc12cc02f59b7f7a0b69e23e28ab1d4dcc26b236d9"
+    },
     "/openwiki/quickstart.md": {
+      "gitHead": "0a2bdf12074642fdd3bba1de1594a5aa77d0a83a",
+      "sourceFingerprint": "sha256:d3ac5e3e19a8fc715802a0e6a7d6aef3c90659b60bc80aa31be9e67ac1db4bf1",
       "pageVersion": "sha256:592654acd3ca7bad320b852814cf0d99b887262d509d9cbe0aa6677309100d1c",
       "completedBy": "openwiki/0.7.3",
-      "completedRunId": "2f272acd-bd36-49f7-bbbd-c15ee902e284",
-      "gitHead": "0a2bdf12074642fdd3bba1de1594a5aa77d0a83a",
-      "sourceFingerprint": "sha256:d3ac5e3e19a8fc715802a0e6a7d6aef3c90659b60bc80aa31be9e67ac1db4bf1"
+      "completedRunId": "2f272acd-bd36-49f7-bbbd-c15ee902e284"
     }
   }
 }

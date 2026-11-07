@@ -235,6 +235,12 @@ Propagate every update to every enrolled mesh node and verify each node. Retry f
 
 ---
 
+### Keep subscription usage separate from approved OpenRouter agents [meta-harness-included-usage-only]
+
+Codex and Claude use native sign-in for included usage and queue at quota. API keys for either require a verified included grant. DSH, Pi, Hermes and OpenClaw may use their approved Auth OpenRouter keys. Never fall back from a subscription to paid usage.
+
+---
+
 ### Never refer to the chat interface or AI companion as 'Co-Pilot'. [never-use-copilot]
 
 Never refer to the chat interface or AI companion as 'Co-Pilot'. Always refer to it simply as 'Chat'.
@@ -341,14 +347,14 @@ Namespaces below run as `total-recall <namespace> [command]`; declarations do no
 
 Composed commands: run `total-recall composable-cli library --json` or `total-recall <command> --help`.
 
-- **auth** v1.2.8 · active · `total-recall auth`: Read, store or rotate a credential; Issue or revoke API keys; Passkeys, passwords and sign-in sessions; Audit where secrets are used.
-- **code-quality** v0.2.4 · active · `total-recall code-quality`: Run this repository's quality gates; Read the latest gate report; Set up or change a repository's gates.
+- **auth** v1.2.9 · active · `total-recall auth`: Read, store or rotate a credential; Issue or revoke API keys; Passkeys, passwords and sign-in sessions; Audit where secrets are used.
+- **code-quality** v0.2.5 · active · `total-recall code-quality`: Run this repository's quality gates; Read the latest gate report; Set up or change a repository's gates.
 - **composable-cli** v0.2.4 · active · `total-recall composable-cli`: Turn a repeated sequence into a reusable command; List, test or roll back a composed command.
 - **creative-search** v2.1.2 · active · `total-recall csearch`: Search the web through your own metasearch instance; Run deep research across search engines; Save search findings to memory.
 - **decision** v0.1.3 · active · `total-recall decision`: Choose, classify or rank with a typed decision; Read the decision log.
-- **deploy** v0.2.1 · active · `total-recall deploy`: Stage, switch or release a deployment with zero downtime; Roll back a release; Check deploy hosts and providers; Run doctl with a token from the auth store.
+- **deploy** v0.4.0 · active · `total-recall deploy`: Put an app online from its project folder; Read an app's logs, roll it back or take it down; Stage, switch or release a deployment with zero downtime; Roll back a release; Check deploy hosts and providers; Run doctl with a token from the auth store.
 - **design** v0.2.2 · active · `total-recall design`: Read a project's design tokens; Export design tokens as CSS or Tailwind.
-- **domains** v0.3.2 · active · `total-recall domains`: Change DNS records or domain settings; Search, buy, renew or transfer a domain; Set up mailboxes and mail routing; Issue or check certificates.
+- **domains** v0.3.3 · active · `total-recall domains`: Change DNS records or domain settings; Search, buy, renew or transfer a domain; Set up mailboxes and mail routing; Issue or check certificates.
 - **dsh** v1.1.3 · active · `total-recall dsh`: Check the DSH runtime, sessions, tools and models; Record DSH model configuration in memory.
 - **embeddings** v0.1.2 · active · `total-recall embeddings`: Check embedding models and index coverage; Pull or benchmark a local embedding model.
 - **git-sentinel** v1.1.4 · active · `total-recall git-sentinel`: Check a repository's state before committing or pushing; Review what changed in a working tree; Read the commit identity.
@@ -357,9 +363,9 @@ Composed commands: run `total-recall composable-cli library --json` or `total-re
 - **maps** v0.1.3 · active · `total-recall maps`: Turn an address into coordinates, or coordinates into an address; Search for places; Get a route between locations.
 - **marketing** v0.1.2 · active · `total-recall marketing`: Check copy against brand rules; Audit a page's SEO and social tags; Check UTM links and campaigns.
 - **mesh** v0.2.8 · active · `total-recall mesh`: Run a command on another machine; Copy a file to another machine; Check or enroll machines on the mesh; Mesh access, policy and the control server.
-- **meta-harness** v0.3.4 · active · `total-recall meta-harness`: Run work in another agent harness; Choose which harness takes a task; Check harness versions, sign-in and quota; Read a harness's official documentation.
-- **okf** v0.1.1 · active · `total-recall okf`: Validate Open Knowledge Framework documents; Export or import a portable memory bundle.
-- **openclaw** v0.2.1 · active · `total-recall openclaw`: Start, stop or restart the OpenClaw gateway; Check OpenClaw's version, model, workspace and channels; Refresh OpenClaw's keys from the auth store; Check which Telegram bot OpenClaw uses; Copy project instructions into the OpenClaw workspace.
+- **meta-harness** v0.3.8 · active · `total-recall meta-harness`: Run work in another agent harness; Choose which harness takes a task; Check harness versions, sign-in and quota; Read a harness's official documentation.
+- **okf** v0.1.2 · active · `total-recall okf`: Validate Open Knowledge Framework documents; Export or import a portable memory bundle.
+- **openclaw** v0.2.2 · active · `total-recall openclaw`: Start, stop or restart the OpenClaw gateway; Check OpenClaw's version, model, workspace and channels; Refresh OpenClaw's keys from the auth store; Check which Telegram bot OpenClaw uses; Copy project instructions into the OpenClaw workspace.
 - **openwiki** v0.1.9 · active · `total-recall openwiki`: Search or read a repository's wiki; Generate or refresh wiki pages; Ingest documentation into memory.
 - **operator-alerts** v1.0.3 · active · `total-recall alerts`: Send the operator an alert; Test alert channels; Read the alert log.
 - **phone** v0.1.2 · active · `total-recall phone`: Manage phone numbers and lines; Place calls and read voicemail; Check carrier compliance and phone settings.
@@ -481,6 +487,12 @@ Launch is gated by the bundled plugins only, the set in scripts/scaffold-plugins
 ### Mailcow (mail.ultrachat.app) API auth comes ONLY from its own DB api table. [mailcow-api-key-lives-in-its-own-db-table]
 
 Mailcow (mail.ultrachat.app) API auth comes ONLY from its own DB api table. If that table is empty, EVERY MAILCOW_API_KEY/DEVELOPER_MAILCOW_API_KEY in Total Recall is rejected with 'authentication failed'. Mint a key by inserting into the mailcow api table (api_key, allow_from='', skip_ip_check=1, access='rw', active=1) on the droplet, then store it in Total Recall. Manage domains/mailboxes with POST /api/v1/add/domain and /api/v1/add/mailbox using the X-API-Key header.
+
+---
+
+### Keep compatible harnesses ready on active mesh hosts [meta-harness-active-mesh-coverage]
+
+Install and verify every compatible Meta Harness agent on each active CLI-capable mesh host. Keep supported gateway services healthy and verify terminal harnesses on demand. Record platform, credential and reachability gaps separately.
 
 ---
 

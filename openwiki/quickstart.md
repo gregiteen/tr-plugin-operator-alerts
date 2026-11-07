@@ -3,9 +3,6 @@ type: Guide
 title: OpenWiki Quickstart
 description: Learn how to navigate and use OpenWiki, the documentation and knowledge graph system for Total Recall projects.
 tags: [wiki, documentation, knowledge-graph]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-05T02:30:16.867Z
 sources:
   - id: openwiki-source-2ce721d3119927128e317e53
     resource: repo://INSTRUCTIONS.md
