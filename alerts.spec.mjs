@@ -60,7 +60,7 @@ describe('operator-alerts core', () => {
   });
 
   it('suppresses non-critical sends in quiet hours but not critical ones', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: { succeeded: 1 } }), { status: 200 }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: { succeeded: 1, email_id: 'quiet-fixture' } }), { status: 200 }));
     const h = new Date().getHours();
     const quiet = `${h}-${(h + 1) % 24}`;
     const { sendNotification } = await core();
@@ -70,11 +70,11 @@ describe('operator-alerts core', () => {
     expect(crit[0].status).toBe('accepted');
   });
 
-  it('stub channels send nothing and are not recorded', async () => {
+  it('unavailable channels send nothing and are not recorded', async () => {
     const f = vi.spyOn(globalThis, 'fetch');
     const { sendNotification } = await core();
-    const r = await sendNotification({ title: 't', message: 'm', channels: ['slack'], eventId: 's:1', config });
-    expect(r[0].status).toBe('stub');
+    const r = await sendNotification({ title: 't', message: 'm', channels: ['expo'], eventId: 's:1', config });
+    expect(r[0].status).toBe('failed');
     expect(f).not.toHaveBeenCalled();
     expect(fs.existsSync(path.join(home, 'sent.jsonl'))).toBe(false);
   });
@@ -82,8 +82,23 @@ describe('operator-alerts core', () => {
   it('fails clearly on an unknown channel or missing sender', async () => {
     const { sendNotification } = await core();
     const r = await sendNotification({ title: 't', message: 'm', channels: ['pigeon', 'email'], config: { email: { to: 'a@b.c' } } });
-    expect(r[0]).toMatchObject({ status: 'failed', error: 'unknown channel' });
+    expect(r[0]).toMatchObject({ status: 'failed', error: 'Notification channel is unavailable' });
     expect(r[1].error).toMatch(/missing from/);
+  });
+
+  it('reserves a concurrent send and blocks replay after ambiguous acceptance', async () => {
+    let finish;
+    const pending = new Promise(resolve => { finish = resolve; });
+    const f = vi.spyOn(globalThis, 'fetch').mockReturnValue(pending);
+    const { sendNotification } = await core();
+    const opts = { title: 't', message: 'm', channels: ['email'], eventId: 'concurrent:1', config };
+    const first = sendNotification(opts);
+    const second = await sendNotification(opts);
+    expect(second[0].status).toBe('pending');
+    finish(new Response('{}', { status: 200 }));
+    expect((await first)[0]).toMatchObject({ status: 'failed', outcome: 'unknown' });
+    expect((await sendNotification(opts))[0].status).toBe('pending');
+    expect(f).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -112,7 +127,7 @@ it('native settings persist and authored invalid configuration fails explicitly'
 
 it('uses native append-only ledger/history and refuses persistence failure before sending', async () => {
   const { sendNotification, readNotificationLedger } = await core();
-  const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: { succeeded: 1 } }), { status: 200 }));
+  const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: { succeeded: 1, email_id: 'ledger-fixture' } }), { status: 200 }));
   await sendNotification({ title: 'title', message: 'message', channels: ['email'], config });
   expect(readNotificationLedger()[0].status).toBe('accepted');
   expect(fs.existsSync(path.join(home, 'sent.jsonl'))).toBe(false);

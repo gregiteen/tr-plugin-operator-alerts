@@ -2,13 +2,19 @@
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "operator-alerts",
   "name": "Operator Alerts",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours.",
   "author": "Total Recall",
   "license": "MIT",
   "use_cases": [
     "alerting"
   ],
+  "gate": {
+    "tasks": ["Send the operator an alert", "Test alert channels", "Read the alert log"],
+    "owned_commands": [
+      { "pattern": "(terminal-notifier|notify-send)\\s", "use": "total-recall alerts send --title <title> --message <message>" }
+    ]
+  },
   "cli": {
     "command": "alerts",
     "handler": "./cli.mjs",

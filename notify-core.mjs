@@ -25,7 +25,7 @@ export function readNotificationLedger() { const rows = ledger.read([]); if (!Ar
 function validateSettings(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Notification configuration must be an object');
   for (const [channel, cfg] of Object.entries(value)) {
-    if (!Object.hasOwn(ADAPTERS, channel) || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('Invalid notification channel configuration');
+    if ((!Object.hasOwn(ADAPTERS, channel) && !['telegram', 'expo'].includes(channel)) || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('Invalid notification channel configuration');
     for (const [key, item] of Object.entries(cfg)) {
       if (['key', 'token', 'password', 'api_key', 'url'].includes(key)) throw new Error('Store credentials and private webhook URLs through auth and reference their secret names');
       if (key.endsWith('_secret') && (typeof item !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(item))) throw new Error('Invalid auth credential reference');
@@ -75,20 +75,26 @@ async function need(cfg, field, cwd, channel) {
   return v;
 }
 
-async function post(url, body, headers = {}) {
-  const res = await fetch(url, {
+async function post(url, body, headers, ctx) {
+  const destination = new URL(url);
+  if (destination.protocol !== 'https:' || destination.username || destination.password) throw new Error('An HTTPS notification endpoint is required');
+  ctx.attempted = true;
+  const res = await fetch(destination.href, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...headers },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+    redirect: 'error',
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`${res.status} ${text.slice(0, 200)}`);
+  if (!res.ok) throw new Error(`Notification endpoint rejected the request (HTTP ${res.status})`);
   try { return JSON.parse(text); } catch { return { raw: text }; }
 }
 
 const ADAPTERS = {
   async os({ title, message }, cfg, ctx) {
     if (ctx.dry) return { dry: true };
+    ctx.attempted = true;
     try {
       await run('terminal-notifier', ['-title', title, '-message', message, '-open', `file://${LOG}`, '-group', `notify-${ctx.source || 'alert'}`]);
     } catch {
@@ -111,9 +117,9 @@ const ADAPTERS = {
     const key = await need(cfg, 'key_secret', ctx.cwd, 'email');
     const r = await post('https://api.smtp2go.com/v3/email/send', {
       to: [to], sender, subject: title, text_body: message,
-    }, { 'X-Smtp2go-Api-Key': key });
-    if (r?.data?.succeeded < 1) throw new Error(`email: not accepted ${JSON.stringify(r.data)}`);
-    return { accepted: true, provider_id: r?.data?.email_id };
+    }, { 'X-Smtp2go-Api-Key': key }, ctx);
+    if (!Number.isInteger(r?.data?.succeeded) || r.data.succeeded < 1 || !r.data.email_id) throw new Error('Email acceptance could not be verified');
+    return { accepted: true, provider_id: r.data.email_id };
   },
 
   // Telnyx Messaging
@@ -123,13 +129,14 @@ const ADAPTERS = {
     if (!from) throw new Error('sms: missing from (a Telnyx number or messaging profile sender)');
     if (ctx.dry) return { dry: true, to, from };
     const key = await need(cfg, 'key_secret', ctx.cwd, 'sms');
-    const r = await post('https://api.telnyx.com/v2/messages', { from, to, text: `${title}\n${message}` }, { Authorization: `Bearer ${key}` });
-    return { accepted: true, provider_id: r?.data?.id };
+    const r = await post('https://api.telnyx.com/v2/messages', { from, to, text: `${title}\n${message}` }, { Authorization: `Bearer ${key}` }, ctx);
+    if (!r?.data?.id) throw new Error('SMS acceptance could not be verified');
+    return { accepted: true, provider_id: r.data.id };
   },
 
   // Slack incoming webhook
   async slack({ title, message, eventId, severity, source }, cfg, ctx) {
-    if (!cfg.url && !cfg.url_secret) return { stub: true, note: 'slack adapter needs url or url_secret in config' };
+    if (!cfg.url_secret) throw new Error('Slack requires an Auth URL reference');
     if (ctx.dry) return { dry: true };
     const url = await need(cfg, 'url_secret', ctx.cwd, 'slack');
     const blocks = [
@@ -139,39 +146,42 @@ const ADAPTERS = {
     if (severity || source) {
       blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `*${severity || 'info'}* · ${source || 'alert'}` }] });
     }
-    await post(url, { text: `${title}\n${message}`, blocks, attachments: [{ color: severity === 'critical' ? 'danger' : severity === 'high' ? 'warning' : 'good' }] });
+    const result = await post(url, { text: `${title}\n${message}`, blocks, attachments: [{ color: severity === 'critical' ? 'danger' : severity === 'high' ? 'warning' : 'good' }] }, {}, ctx);
+    if (result?.raw?.trim() !== 'ok') throw new Error('Slack acceptance could not be verified');
     return { accepted: true };
   },
 
   // Discord webhook
   async discord({ title, message, eventId, severity, source }, cfg, ctx) {
-    if (!cfg.url && !cfg.url_secret) return { stub: true, note: 'discord adapter needs url or url_secret in config' };
+    if (!cfg.url_secret) throw new Error('Discord requires an Auth URL reference');
     if (ctx.dry) return { dry: true };
     const url = await need(cfg, 'url_secret', ctx.cwd, 'discord');
     const color = severity === 'critical' ? 0xe74c3c : severity === 'high' ? 0xe67e22 : 0x3498db;
     const embed = { title, description: message, color, timestamp: new Date().toISOString(), footer: { text: `${severity || 'info'} · ${source || 'alert'}` } };
-    await post(url, { content: `**${title}**`, embeds: [embed] });
+    const target = new URL(url);
+    target.searchParams.set('wait', 'true');
+    const receipt = await post(target.href, { content: `**${title}**`, embeds: [embed], allowed_mentions: { parse: [] } }, {}, ctx);
+    if (!receipt?.id) throw new Error('Discord acceptance could not be verified');
     return { accepted: true };
   },
-  async telegram() { return { stub: true, note: 'telegram adapter not implemented' }; },
-  async expo() { return { stub: true, note: 'expo adapter not implemented' }; },
-
   async webhook({ title, message, eventId, severity, source }, cfg, ctx) {
+    if (!cfg.url_secret) throw new Error('Webhook requires an Auth URL reference');
     if (ctx.dry) return { dry: true };
     const url = await need(cfg, 'url_secret', ctx.cwd, 'webhook');
-    await post(url, { title, message, event_id: eventId, severity, source });
+    await post(url, { title, message, event_id: eventId, severity, source }, {}, ctx);
     return { accepted: true };
   },
 
   async github({ title, message }, cfg, ctx) {
     const repo = cfg.repo;
-    if (!repo) throw new Error('github: missing repo (owner/name)');
+    if (typeof repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('github: expected repo (owner/name)');
     if (ctx.dry) return { dry: true, repo };
     const token = await need(cfg, 'key_secret', ctx.cwd, 'github');
     const r = await post(`https://api.github.com/repos/${repo}/issues`, { title, body: message, labels: cfg.labels || [] }, {
       Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json',
-    });
-    return { accepted: true, provider_id: r?.number };
+    }, ctx);
+    if (!Number.isSafeInteger(r?.number) || r.number < 1) throw new Error('Issue creation could not be verified');
+    return { accepted: true, provider_id: r.number };
   },
 };
 
@@ -182,13 +192,19 @@ function inQuietHours(spec, now = new Date()) {
   return s <= e ? h >= s && h < e : h >= s || h < e;
 }
 
-function sentBefore(eventId, channel) {
-  if (!eventId) return false;
-  return readNotificationLedger().some(row => row.event_id === eventId && row.channel === channel && row.status === 'accepted');
-}
-
-function record(entry) {
-  ledger.append(entry);
+function reserve(eventId, channel) {
+  const hash = crypto.createHash('sha256').update(JSON.stringify([eventId, channel])).digest('hex');
+  const record = new PluginStateStore(path.join(HOME_DIR, 'reservations', `${hash}.json`), 'operator-alerts');
+  const existing = record.read(null);
+  if (existing?.status === 'accepted') return { status: 'duplicate' };
+  if (existing && existing.status !== 'retryable') return { status: 'pending', error: 'Prior submission requires reconciliation' };
+  try {
+    record.write({ eventId, channel, status: 'reserved' });
+  } catch (error) {
+    if (String(error.message).includes('version conflict')) return { status: 'pending', error: 'Another submission reserved this event' };
+    throw error;
+  }
+  return { record };
 }
 
 function logMarkdown(title, message, results, severity, source) {
@@ -200,26 +216,49 @@ export async function sendNotification(opts) {
     title, message, channels = ['os'], eventId = null, severity = 'info', source = '',
     dry = false, quietHours = null, cwd = process.cwd(), config = null,
   } = opts;
+  if (!Array.isArray(channels) || !channels.length) throw new Error('Select at least one notification channel');
   const cfg = config || loadConfig(cwd);
-  if (!dry) { readNotificationLedger(); history.read([]); } // Resolve persistence before any external submission.
+  const priorRows = dry ? [] : readNotificationLedger();
+  if (!dry) history.read([]); // Resolve persistence before any external submission.
   const critical = severity === 'critical' || severity === 'high';
   const quiet = !critical && inQuietHours(quietHours);
   const results = [];
-  for (const channel of channels) {
+  for (const channel of new Set(channels)) {
     const base = { channel, event_id: eventId, at: new Date().toISOString() };
-    if (!ADAPTERS[channel]) { results.push({ ...base, status: 'failed', error: 'unknown channel' }); continue; }
+    if (!Object.hasOwn(ADAPTERS, channel)) { results.push({ ...base, status: 'failed', error: 'Notification channel is unavailable' }); continue; }
     if (quiet && channel !== 'os') { results.push({ ...base, status: 'suppressed', reason: 'quiet-hours' }); continue; }
-    if (!dry && sentBefore(eventId, channel)) { results.push({ ...base, status: 'duplicate' }); continue; }
+    if (eventId && priorRows.some(row => row.event_id === eventId && row.channel === channel && row.status === 'accepted')) {
+      results.push({ ...base, status: 'duplicate' });
+      continue;
+    }
+    const reservation = !dry && eventId ? reserve(eventId, channel) : {};
+    if (reservation.status) { results.push({ ...base, ...reservation }); continue; }
+    const ctx = { dry, cwd, source, attempted: false };
     let row;
     try {
-      const r = await ADAPTERS[channel]({ title, message, eventId, severity, source }, cfg[channel] || {}, { dry, cwd, source });
-      row = { ...base, status: r.stub ? 'stub' : dry ? 'dry-run' : 'accepted', ...r };
+      const r = await ADAPTERS[channel]({ title, message, eventId, severity, source }, cfg[channel] || {}, ctx);
+      row = { ...base, status: dry ? 'dry-run' : 'accepted', ...r };
     } catch (e) {
       row = { ...base, status: 'failed', error: String(e.message || e) };
+      if (ctx.attempted) row.outcome = 'unknown';
     }
     results.push(row);
-    if (!dry && row.status !== 'stub') record(row); // Persistence failures cannot relabel an accepted provider submission as failed.
+    if (!dry) {
+      try {
+        reservation.record?.write({
+          eventId, channel,
+          status: row.accepted ? 'accepted' : ctx.attempted ? 'unknown' : 'retryable',
+          ...(row.provider_id ? { providerId: row.provider_id } : {}),
+        });
+        ledger.append(row);
+      } catch {
+        row.persistence = 'unverified';
+      }
+    }
   }
-  if (!dry) logMarkdown(title, message, results, severity, source);
+  if (!dry && results.some(row => row.status === 'accepted')) {
+    try { logMarkdown(title, message, results, severity, source); }
+    catch { for (const row of results.filter(item => item.accepted)) row.persistence = 'unverified'; }
+  }
   return results;
 }
