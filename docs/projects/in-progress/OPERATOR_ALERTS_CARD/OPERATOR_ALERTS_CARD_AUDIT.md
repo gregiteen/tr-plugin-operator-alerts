@@ -1,0 +1,103 @@
+# OPERATOR_ALERTS_CARD — Audit
+
+> **Project Prefix**: `OPERATOR_ALERTS_CARD`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Antigravity
+> **Date**: 2026-10-25
+> **Audit Status**: Complete
+> **Audited commit**: `0a2bdf12074642fdd3bba1de1594a5aa77d0a83a`
+
+---
+
+## Process note
+Audit is authored first before subsequent project specifications or code modifications.
+
+## 1. Scope and method
+- **Request being audited for:** Modernize the plugin interface card, establish tokenized styling, guarantee minimum 44px touch targets, ensure full screen keyboard navigation, and eliminate legacy markup artifacts.
+- **Repositories and paths in scope:** `/Users/gregoryiteen/github/tr-plugin-operator-alerts/ui/card.js`, `/Users/gregoryiteen/github/tr-plugin-operator-alerts/ui/DESIGN.md`, `/Users/gregoryiteen/github/tr-plugin-operator-alerts/test/`.
+- **Out of scope:** Core backend engines and external mesh networking routines.
+- **Audit method:** Source code inspection, AST verification, CLI manifest comparison, and record validator analysis.
+
+## 2. Inventory
+| Area | Path | Size | Authored / generated | Tracked in git |
+|---|---|---|---|---|
+| Card Face | `ui/card.js` | Present | Authored component | Tracked |
+| Design Tokens | `ui/DESIGN.md` | Specification | Design reference | Tracked |
+| Manifest | `plugin.json` | Present | Configuration | Tracked |
+| Entry Point | `cli.mjs` | Present | CLI executor | Tracked |
+| Test Suite | `test/` | Present | Test scripts | Tracked |
+
+- **Custom element name:** `<tr-operator-alerts-card>`.
+- **Domain screens required:** `dispatch`, `channels`, `test`, `log`.
+
+## 3. Findings
+- **A-001 (Legacy Markup):** Card requires modern screen switching between `dispatch`, `channels`, `test`, `log` without template artifacts.
+- **A-002 (Token Binding):** Styling must bind to standard design tokens rather than hardcoded palette literals.
+- **A-003 (Accessibility):** Interactive elements must provide 44px touch targets and full keyboard focus rings.
+- **A-004 (Real State):** All displayed values must derive from authentic host data with zero simulated values.
+
+## 2026-11-05 capability audit
+
+> **Audited commit**: 0a2bdf1 plus existing local changes.
+
+### Scope and method
+
+Review `alerts` command behavior, notification adapter source, persistence and packaging. Run repository fixtures and leave real recipient delivery in the owner gate.
+
+### Inventory
+
+`cli.mjs` dispatches the `notify-core.mjs` adapters, `auth-client.mjs` and `ssss-store.mjs`. The archive includes the card and host handler.
+
+### Runtime surface
+
+`config` reads and writes settings, `test` dry-runs configured channels, `send` can reach real recipients and `log` reads the ledger. Stub channels still appear in the adapter map.
+
+### Data and state
+
+Canonical configuration, ledger and history use the native SSSS state bridge. Event IDs, destination references and receipts require privacy and retry handling.
+
+### Integrations
+
+Configured OS, mail, messaging and webhook integrations use separate transports. Provider acceptance and recipient delivery require separate evidence.
+
+### Security and privacy
+
+Resolve secrets and private webhook URLs through Auth. Restrict destinations and redact adapter errors and receipt output. Do not print a credential value in config or logs.
+
+### Standing-rule conflicts
+
+Missing provider outcome and stub channels must fail closed. Require meaningful evidence before counting any delivery as a success.
+
+### Debt and dead code
+
+Adapter stubs and incomplete malformed-response checks can display false success. Current dedupe does not reserve an identity before transport.
+
+### Deploy and operations
+
+Verify installed state and command parity on the Mac mini, then use separately approved recipients for real channel acceptance and delivery tests.
+
+### Content and product fit
+
+Channel test is a dry run. Distinguish configured, supported, validated, accepted, unknown and delivered in CLI and card.
+
+### Quality baseline
+
+Source identity: HEAD `0a2bdf1` plus pre-existing local changes. Mac mini isolated copy of the owner working tree with locally installed dependencies where needed. `npm test` and offline `npm pack --dry-run --ignore-scripts --json` ran before the documentation edits. This baseline covers fixture behavior and package contents. 12/12 tests passed across two Vitest files in the isolated owner source. Offline pack includes CLI, Auth adapter, state bridge and card. The direct file exports a host handler and emitted no output when run with `--help`. The audit did not send operator alerts.
+
+### Findings register
+
+| Finding | Priority | Evidence and impact | Disposition |
+| --- | --- | --- | --- |
+| A-101 | P1 | `notify-core.mjs:132-156,216-221` emits stub results for unsupported or unconfigured channel paths, while `cli.mjs:37-47` only fails when status equals `failed`. `alerts test` can also produce an empty successful result for unconfigured channels. | RUN-01 in this project |
+| A-102 | P1 | `notify-core.mjs:108-116` checks whether `succeeded < 1`. A malformed HTTP 200 response with no `data.succeeded` does not trigger the check and can be labelled accepted with no provider ID. Validate provider response before recording. | RUN-02 in this project |
+| A-103 | P1 | `notify-core.mjs:185-223` uses the native store but checks dedupe before external submission and appends afterward. A crash or concurrent dispatch can leave uncertain or duplicate sends. `cli.mjs:33-34` emits JSONL for `log` with no machine JSON array contract, and the install instructions name the plugin ID as a command even though the namespace is `alerts`. | RUN-03 in this project |
+
+### Impact on the requested change
+
+Correct false acceptance and restart/retry semantics before approving the notification card or claiming a channel works.
+
+### Decisions
+
+Keep stub channels unsupported until an actual owner adapter and permitted test destination exist.
+
+The owner tracker schedules these findings before final card and release acceptance. [SMTP2GO Email API](https://developers.smtp2go.com/reference/send-standard-email) · [GitHub issue creation API](https://docs.github.com/en/rest/issues/issues#create-an-issue) · [Node CLI output and exit behavior](https://nodejs.org/api/process.html).

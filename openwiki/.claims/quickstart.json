@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:592654acd3ca7bad320b852814cf0d99b887262d509d9cbe0aa6677309100d1c",
+  "claims": [
+    {
+      "id": "claim_bac5ece1fd75484c9774ac42ea11bdd4",
+      "statement": "OpenWiki provides evidence-backed documentation tied to source code evidence.",
+      "evidence": [
+        {
+          "resource": "repo://INSTRUCTIONS.md",
+          "version": "repo-file-v1:sha256:e63d4e2b21681a8833871dd1ee8f3f744d8ca907e687a95cb46cb38ea07f2099"
+        }
+      ]
+    },
+    {
+      "id": "claim_4e44274cf4c649359f58635a479101ee",
+      "statement": "OpenWiki features automatic page regeneration from source code changes.",
+      "evidence": [
+        {
+          "resource": "repo://INSTRUCTIONS.md",
+          "version": "repo-file-v1:sha256:e63d4e2b21681a8833871dd1ee8f3f744d8ca907e687a95cb46cb38ea07f2099"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-05T02:30:16.867Z"
+  }
+}

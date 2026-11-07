@@ -1,0 +1,50 @@
+# OPERATOR_ALERTS_CARD — PRD
+
+> **Project Prefix**: `OPERATOR_ALERTS_CARD`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Antigravity
+> **Date**: 2026-10-25
+> **Based on audit**: `OPERATOR_ALERTS_CARD_AUDIT.md` (Complete, `0a2bdf12074642fdd3bba1de1594a5aa77d0a83a`)
+
+---
+
+## 1. Product Objective
+Modernize the `<tr-operator-alerts-card>` interface for `tr-plugin-operator-alerts` (1.0.2). Replace legacy markup with an authentic multi-screen console providing domain operations across `dispatch`, `channels`, `test`, `log`.
+
+## 2. Operator Experience
+Operators inspect operational telemetry, review logs, dispatch commands, and verify runtime state directly within the embedded card interface.
+
+## 3. Functional Requirements
+### FR-1: Domain Screen Navigation
+- Provide tabs for screen switching across `dispatch`, `channels`, `test`, `log`.
+- Maintain selected screen state locally with smooth transitions.
+
+### FR-2: Design Token Palette
+- Utilize CSS custom property variables declared in `ui/DESIGN.md`.
+- Ensure dark mode aesthetics match the surrounding workbench environment.
+
+### FR-3: Touch Targets and Accessibility
+- Enforce 44px minimum bounding boxes on clickable controls.
+- Provide accessible focus indicators and respect reduced motion preferences.
+
+### FR-4: Authentic Data Integration
+- Connect controls directly to plugin CLI operations through host execution channels.
+- Display genuine host metrics without simulated data generators.
+
+### FR-Legacy: Legacy Code & Template Eradication
+- Eradicate legacy copied template markup including metric strips, terminal deck readouts, and card layout wrappers.
+- Prohibit simulated metrics or synthetic interval timers; all values must derive from authentic host execution channels.
+- Enforce full design token integration declared in the design specification.
+
+## 4. Constraints
+- **Zero Templates:** Every control is custom crafted for the specific domain.
+- **No Preposition Endings:** Document copy adheres strictly to grammatical standards.
+
+## Capability acceptance before card signoff
+
+The owner capability must work through the installed CLI before final card acceptance. This owner keeps its product readiness requirements under the Total Recall plugin contract. The core launch plan applies its bundled-plugin gate separately. [Total Recall launch tracker](https://github.com/gregiteen/total-recall/blob/main/docs/projects/in-progress/TOTAL_RECALL_LAUNCH_PLAN/TOTAL_RECALL_LAUNCH_PLAN_PROJECT_TRACKER.md#lr-5--plugin-brick-and-card-contract).
+
+- RUN-R1 (RUN-01, RUN-02) — Distinguish unavailable, unsupported, validated dry run, accepted, rejected, unknown and delivered. Unconfigured and stub channels do not return false success. Validate provider shape, authorized destinations and Auth access.
+- RUN-R2 (RUN-03) — Expose scoped CLI config and log operations with correct effects and parseable JSON. Reserve a stable event/channel identity before transport, then reconcile ambiguous receipts after restarts with privacy and duplicate controls.
+
+Evidence and remaining scope are recorded in the [capability audit](OPERATOR_ALERTS_CARD_AUDIT.md#2026-11-05-capability-audit).
