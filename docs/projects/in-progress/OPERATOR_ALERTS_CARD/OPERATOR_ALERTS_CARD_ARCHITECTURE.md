@@ -39,3 +39,9 @@ Host Application Workbench
 Channel selection and credential references flow from validated native settings to Auth-backed adapter ports. Test mode uses local checks without external dispatch. A durable event/channel intent precedes provider submission and records provider acceptance or uncertainty. Canonical ledger and history are independent of any export or UI projection. CLI and card share one response and operation contract.
 
 Keep fixture evidence, installed-host behavior and any provider or device receipt distinguishable in status and acceptance records. See [capability requirements](OPERATOR_ALERTS_CARD_PRD.md#capability-acceptance-before-card-signoff).
+
+## Native Home boundary
+
+The sandboxed `tr-operator-alerts-home` element calls the host bridge with `status`. The CLI reads the current authored channel names and an allowlisted receipt projection. The operator may ask for `status --check` to invoke the existing adapters in dry-run mode. Those results contribute channel names and readiness states only. Full results from `send`, `test`, `config` and `log` are sensitive terminal output. A status failure returns a generic error before it reaches the host bridge.
+
+The root `DESIGN.md` defines the Dispatch Watch palette and component roles. Four owner-authored HTML blocks in `ui/chunks` bind safe status fields and reference all operations. The receipt block can open the native Home. Static dispatch guidance provides the CLI route for intentional delivery.

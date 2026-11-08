@@ -35,3 +35,9 @@ This sequence governs final acceptance for both capability and card work. See th
 1. Fix false acceptance and `alerts test`/log behavior, align config effects and supported routes, and make a durable dispatch/reconciliation path. Cover malformed 200s, empty config, unsupported channels, concurrent dispatch and process interruption.
 2. Verify clean installed CLI/card parity and separately authorized live channel acceptance and recipient delivery. Keep provider request IDs, event keys and redacted evidence so retries and restore are reviewable.
 3. Record exact revision, package/install identity, actual Mac mini test and contract-check output, and any permitted live verification evidence. Render and verify the card after its underlying operations pass.
+
+## Native Home replacement
+
+1. Add safe status and deliberate dry-run projection to the existing CLI. Preserve the original output contracts and declare them sensitive for the browser.
+2. Hand-author the root design specification, native Dispatch Watch Home and four topic blocks. Remove the old card declaration and files. Package the owner assets and keep the existing Auth verification grants.
+3. Verify actual read-only CLI behavior, redaction, empty and failed data, and dry runs with the Mac mini owner suite. Validate the exact files using the candidate creator and SSSS chunk commands, and inspect the npm pack. Record source and runtime verification separately.

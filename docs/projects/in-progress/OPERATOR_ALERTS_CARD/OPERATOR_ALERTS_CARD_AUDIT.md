@@ -101,3 +101,18 @@ Correct false acceptance and restart/retry semantics before approving the notifi
 Keep stub channels unsupported until an actual owner adapter and permitted test destination exist.
 
 The owner tracker schedules these findings before final card and release acceptance. [SMTP2GO Email API](https://developers.smtp2go.com/reference/send-standard-email) · [GitHub issue creation API](https://docs.github.com/en/rest/issues/issues#create-an-issue) · [Node CLI output and exit behavior](https://nodejs.org/api/process.html).
+
+## 2026-11-08 native Home audit
+
+> **Audit Status**: Complete
+> **Audited commit**: `cb2832158b59e174b65beaa1c887334b1ebbe166` in an isolated owner worktree on the Mac mini.
+
+The 15 owner tests passed before this edit. The runtime remains the existing Auth-backed adapter and native SSSS state bridge. Source review covered all four declared operations, their adapter inputs and outputs, the old custom element, the package and the candidate browser bridge. No provider calls or live deliveries formed part of the baseline.
+
+| Finding | Priority | Evidence and disposition |
+| --- | --- | --- |
+| HOME-A1 | P1 | `cli.mjs:34-58` prints full settings, ledger and adapter results. `notify-core.mjs:111-131,164-168` may return resolved destinations during dry runs. Receipt IDs and diagnostic strings also cross the raw CLI. Preserve the operator terminal contract and restrict those operations from browser execution. Add one read-only projection for the interface. |
+| HOME-A2 | P1 | `ui/card.js:10-24,96-111` starts from invented channel state and reports a synthetic dispatch or dry run when no result is available. Remove the retired card and use actual read and dry-run results in the Home. |
+| HOME-A3 | P2 | `plugin.json` declares a card and no operation chunks. Ship a native Home, a root design spec and individually authored SSSS blocks for all owner operations. Keep settings writes and live delivery in the owner CLI. |
+
+The Home can distinguish configured routes, local dry-run results and recorded dispatch receipts. Provider acceptance and recipient delivery still require their existing independent evidence. The supported browser contract is based on the current [HTML custom-element standard](https://html.spec.whatwg.org/multipage/custom-elements.html), [HTML controls standard](https://html.spec.whatwg.org/multipage/form-elements.html), and [Google Labs DESIGN.md spec](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md).

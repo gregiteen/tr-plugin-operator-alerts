@@ -136,7 +136,67 @@ describe('operator-alerts manifest', () => {
     const cli = await import('./cli.mjs');
     expect(m.id).toBe('operator-alerts');
     expect(typeof cli.run).toBe('function');
-    expect(m.cli.subcommands.map((s) => s.name)).toEqual(['send', 'test', 'config', 'log']);
+    expect(m.cli.subcommands.map((s) => s.name)).toEqual(['send', 'test', 'config', 'log', 'status']);
+    expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log']);
+    expect(m.cli.subcommands.at(-1)).toMatchObject({ name: 'status', effect: 'read', output: 'json' });
+    expect(m.ui.home).toBe('home');
+    expect(m.ui.elements).toEqual([expect.objectContaining({ id: 'home', kind: 'panel', module: 'ui/home.js' })]);
+  });
+});
+
+describe('redacted alert status', () => {
+  it('reads only safe fields and uses the existing dry-run route checks on request', async () => {
+    const transport = vi.spyOn(globalThis, 'fetch');
+    const { readAuthSecret } = await import('./auth-client.mjs');
+    vi.mocked(readAuthSecret).mockClear();
+    const { setNotificationChannel } = await core();
+    const { PluginStateStore } = await import('./ssss-store.mjs');
+    const { run } = await import('./cli.mjs');
+    setNotificationChannel('email', { ...config.email, to: 'secret:ALERT_DESTINATION' });
+    setNotificationChannel('webhook', {});
+    const ledger = new PluginStateStore(path.join(home, 'sent.jsonl'), 'operator-alerts');
+    const at = '2026-11-08T10:00:00.000Z';
+    ledger.write([
+      { channel: 'email', status: 'accepted', at, provider_id: 'PRIVATE_RECEIPT', event_id: 'PRIVATE_EVENT' },
+      { channel: 'sms', status: 'failed', at, error: 'PRIVATE_DIAGNOSTIC', outcome: 'unknown' },
+      { channel: 'PRIVATE_ROUTE', status: 'accepted', at },
+    ]);
+    const original = fs.readFileSync(ledger.documentPath);
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const argv = ['node', 'runner', 'alerts', 'status', '--json'];
+
+    await run(argv);
+    const status = JSON.parse(output.mock.lastCall[0]);
+    expect(status).toEqual({
+      ok: true, authOwner: 'auth', configuredChannels: ['email', 'webhook'],
+      recentReceipts: [{ channel: 'sms', status: 'failed', at, outcome: 'unknown' }, { channel: 'email', status: 'accepted', at }],
+    });
+    expect(readAuthSecret).not.toHaveBeenCalled();
+
+    await run([...argv, '--check']);
+    expect(JSON.parse(output.mock.lastCall[0])).toEqual({
+      ...status, channelChecks: [{ channel: 'email', status: 'dry-run' }, { channel: 'webhook', status: 'failed' }],
+    });
+    expect(readAuthSecret).toHaveBeenCalledWith('ALERT_DESTINATION');
+    expect(transport).not.toHaveBeenCalled();
+    expect(fs.readFileSync(ledger.documentPath)).toEqual(original);
+  });
+
+  it('reports empty routes and keeps private configuration paths out of status errors', async () => {
+    const { notificationStatus } = await core();
+    const { run } = await import('./cli.mjs');
+    expect(await notificationStatus({}, { check: true })).toEqual({
+      ok: true, authOwner: 'auth', configuredChannels: [], recentReceipts: [], channelChecks: [],
+    });
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const previous = process.exitCode;
+    try {
+      await run(['node', 'runner', 'alerts', 'status', '--config', '/private/settings.json', '--json']);
+      expect(process.exitCode).toBe(1);
+      expect(JSON.parse(output.mock.lastCall[0])).toEqual({ ok: false, error: 'Could not read alert status.' });
+    } finally {
+      process.exitCode = previous;
+    }
   });
 });
 

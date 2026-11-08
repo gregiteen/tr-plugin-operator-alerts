@@ -48,3 +48,11 @@ The owner capability must work through the installed CLI before final card accep
 - RUN-R2 (RUN-03) — Expose scoped CLI config and log operations with correct effects and parseable JSON. Reserve a stable event/channel identity before transport, then reconcile ambiguous receipts after restarts with privacy and duplicate controls.
 
 Evidence and remaining scope are recorded in the [capability audit](OPERATOR_ALERTS_CARD_AUDIT.md#2026-11-05-capability-audit).
+
+## Native Home and generative UI
+
+The Dispatch Watch Home shows configured route names and recent safe receipt states. A separate operator action runs a local dry run of the configured routes. Display empty, failed and unknown states as returned by the owner.
+
+- HOME-R1 covers HOME-A1 and HOME-A2. The Home starts with a read-only status. No browser output contains credentials, recipient identifiers, event IDs, provider IDs or raw diagnostics. Live dispatch and settings writes remain terminal operations.
+- HOME-R2 covers HOME-A3. Hand-author a root `DESIGN.md` and semantic SSSS blocks for routing policy, dry-run readiness, recorded receipts and deliberate dispatch. All five declared operations appear in the catalog. The read-only status exposes only bounded safe fields.
+- HOME-R3 requires isolated source, package, authoring and CLI verification on the Mac mini. Assess recipient delivery separately under its existing owner gate.

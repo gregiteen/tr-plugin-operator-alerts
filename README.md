@@ -5,7 +5,7 @@ Operator alerts from agents, scripts and scheduled tasks.
 **Channels:** `os` (terminal-notifier, osascript, notify-send), `email`
 (SMTP2GO), `sms` (Telnyx), `telegram` (Bot API), `webhook`, `github`. `slack` and `discord` require an Auth-backed webhook URL reference. Unsupported channels return a failed result.
 
-**Config** (later wins): `~/.total-recall/notifications/config.json`,
+**Config** (later wins): native host settings,
 `<repo>/.agent/notify.json`, `--config <file>`.
 
 ```json
@@ -18,7 +18,7 @@ Operator alerts from agents, scripts and scheduled tasks.
 `*_secret` values are references resolved through `total-recall auth secret`.
 `to` is a literal or `secret:NAME`.
 
-**Commands:** `alerts send|test|config|log`. `status: accepted` means the
+**Commands** are `alerts send|test|config|log|status`. `status: accepted` means the
 provider accepted the request. Each supplied `--event-id` is reserved per channel before delivery. An uncertain submission remains pending for reconciliation. `alerts send --json` emits one receipt per channel and `alerts log --json` returns an array. `TR_NOTIFY_HOME` controls the logical native state location.
 
 **Network access in current adapters:** api.smtp2go.com, api.telnyx.com, api.github.com, and configured generic/Slack/Discord webhook endpoints.
@@ -29,6 +29,12 @@ provider accepted the request. Each supplied `--event-id` is reserved per channe
 Use `total-recall alerts`. `alerts test` is a dry run. Provider acceptance and recipient delivery are separate results. Current backend requirements and test evidence are in the owner project. [Owner audit](docs/projects/in-progress/OPERATOR_ALERTS_CARD/OPERATOR_ALERTS_CARD_AUDIT.md#2026-11-05-capability-audit) · [Readiness tracker](docs/projects/in-progress/OPERATOR_ALERTS_CARD/OPERATOR_ALERTS_CARD_PROJECT_TRACKER.md#cli-and-backend-gate-before-final-card-acceptance).
 
 Config, reservations, ledger and history use the native state bridge. Provider delivery verification and recovery from an ambiguous submission remain open.
+
+## Dispatch Watch
+
+Open the plugin Home to see configured route names and the recent receipt timeline. The optional dry check runs the existing local channel checks and shows their states. `total-recall alerts status --json` provides the same redacted read model. `--check` adds dry-run results. The full settings, receipts and live send remain available through the operator CLI.
+
+The Home theme lives in [DESIGN.md](DESIGN.md). Four [SSSS UI blocks](ui/chunks) cover route policy, dry-run checks, the receipt ledger and the dispatch workflow.
 
 ## Use it two ways
 
