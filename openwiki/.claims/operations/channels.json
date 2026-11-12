@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:f5acfda3a37d30c939cae7821e7aedb2d706cdcb9a0ff9b22099e7f87112d4d3",
+  "claims": [
+    {
+      "id": "claim_cf3efa4281a647b3b7ab737540b632df",
+      "statement": "Channel configurations are loaded from multiple sources with later values overriding earlier ones: global user config (~/.total-recall/notifications/config.json), project-local config (<repo>/.agent/notify.json), and explicit config file.",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L45-L51",
+          "version": "repo-lines-v1:sha256:a3e0b61dfef1c575fc30e9a93ea8b3ad00ad059dcae3da8c147b63af9b65556c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2YxYTYyNTVhYmE3MTM1MWRmM2VlNWVhZWViZDgwN2M4YTVkM2VkZDkzYWYxZWIwZjhmZTk2Y2U0ZGNhM2EyMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzcxZTY5NmFmOWQxNzkzZmY0YzBmM2YyYTFjNzhhZjc4ODRjMjNmMmRiMDFiNjY0ZmMzZjQwOGU3ZjI0MTM2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWMzYmRlM2M1MmQzOWFhYTgzNDUzNjkyYmRmMTE4ZGFlMjM2NDdiODMyNDYwNGQwYTEyODllZjZhMWMzYTViZSJ9"
+        },
+        {
+          "resource": "repo://notify-core.mjs#L71-L78",
+          "version": "repo-lines-v1:sha256:1ff2e6cb96025f40bba9784ee7863cd4d21f4a57f3716554f11c249cfd80bd90:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2I5ZDYxMzg0YWM0MDNkOWI4ZmM0NmE3NGFhMTcxNTMxMTU1NmMwZTU5ZTI1NjE1MjAwYmQwZDY1YmE4NzEwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjY4YjJlN2RjODRjZTk2OTE5ZGU5M2ZjMGI0YzE0NjA0ZjFlMmFhZWZmMjIwNmZmMWI0YzZjODNhNTEwNWNkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmFmY2QyNzgzZWNmYmJhZWRiMjcxYTk0ZDE0ZTA4MjIxZDJlNWE2NTNiNzMwOTM1ZjhlNzY2ZmY1YmY2M2FiZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1330b2fc41b9419b867d91ba61811ab3",
+      "statement": "Credentials must be stored in the auth system and referenced via `*_secret` fields (e.g., `key_secret`, `url_secret`) in the channel configuration.",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L112-L113",
+          "version": "repo-lines-v1:sha256:62ea0b65030b153a78d9912d0d790dcdac63b7a73c968e2cc824f961fd147314:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWQyMmI5Mjk2ZDZmZmMyM2E3MjUzMDIzNTMyMTcyZDg4N2M0MzBkZjllN2MyZjQ5ZmE0MjE3YTQxOTY5YzI2NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWRhNTViMWYzM2I2ZDM4MTFkZTk3MjY0NDUwN2M5ZDM3MWM1ZWQ5NzFlNTM2ZWFmYjkwYjY4Njk0YTNlMzhhYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZThlOWFlYmQyZjNlYWFkMjRmNTBiMDI2MmM4OGRlZDM0MzZjMWQ2OTNmNTExMTUzOTA1MDBjODZhY2MwZDc0NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDQzYzI2MmQ5MTg4NDM4N2Q5NGJmODk4YmRhZDQzZjYyYzA0OGM2NTc0MDZlZjNhYzdmYzZkN2NmMmE1MjQ1ZiJ9"
+        },
+        {
+          "resource": "repo://notify-core.mjs#L27-L32",
+          "version": "repo-lines-v1:sha256:284d0eba2299aff850df223cae5af4e08e56d0f11b240ff2236413fc5f63f7ef:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNmZGM2ZjliNzdiMjZkNWJjNzYxNzI2YWJmZjFhZmRkMGQ2ZTg1ZDE4YjY3NDc4ZTM0MzJjMzdjMWIxNWRhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjNlZDc1NjcwMTgxZThiYzY4Mzg2ODIyN2ExNWM3ZGIwNTY5NTI3YjU5ZDJkZDQ1NjY3ZmI4ZmRlYWVhMDQxOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjBiYzI5Y2VjNDY4MTM0MjY5ODFhNTBkYjIyNDYyM2YyMTkxNjI3OWNmYzM3YWYzOWUxZGMwMDc1NzA4NTQ3MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6ee0aa3c210e4d289a4730e81fbc5f3a",
+      "statement": "The system implements event deduplication and reservation through event IDs, preventing duplicate submissions of the same alert across channels.",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L231-L237",
+          "version": "repo-lines-v1:sha256:a72ced54fa7df98d75dc4f28f64fe0f02e4a58cb3becec7e7b3656e034039914:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQ4MGEzMTFhZmVhMjY2MzQ1MzgwMjE1YjU5YzNiNjNlMWJkZmI0ZjIwMjRiMmQ4NDVlNDQwMGFkZGMzMWE5NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWJkMGQ1OGFjNTdiMDk0MTg0MTVkY2UzMDFiODJiMDM1N2NiODkyYWUyMzQ4MTE0ZTUzMWI3YWU3MWUwY2FiMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2M0MGE0MjNhMmJiNzk0NmU0NjE1ZTg4MTgxNDBhM2FlODllNjA4ZjIyYmI0MzBhMzg1NmQyMGVkNWZiNGE2ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjM5ZmJjZGIyNWJkZjBkNGVlYTU5ZWUxNjgzY2VkNDRmM2FiMjg4MmRlNmIxN2UzYTRmNGM3NjM0OTkzOGRhMiJ9"
+        },
+        {
+          "resource": "repo://notify-core.mjs#L262-L271",
+          "version": "repo-lines-v1:sha256:def8a25b34f49c37212047cc81d3fceef1817644f27383313e456c1d256b02c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1ZDU0ZmVmMzJlZDQ1OTVmM2I2OTcyYWEzMTBmMjQyNzM5MjhjOWMwZmQzZTdkODQ2OWQ5MzNlMmE4OTljNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiY2IxYmEyYTczZjQzOTcxNWE5OTEzZDRmODJmNjE5NGQ3ZjkzMTUwNDkzYjBiMDM1YTdiZDY1N2YyYmM4NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5OGEzYmFjMzk1ODQ5MDM3NWU2MTkzNGQ3MWU4NmE4OTQ4ZmJmYjZlMWNiMTFiYmFiMWIxOGUzYzNhM2M3MzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4ZTFiYzliN2FiOTZiNGUwOWNjOTI4OTFmM2QyOGE5ZDE2MTA3MWE3NjdmMDFkMGNjOWFkZmMwNWQ3NTJiYTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8b0411e96dd6439a8366f2bf61b1bc67",
+      "statement": "Notification delivery status is tracked in multiple persistent stores: sent.jsonl for receipts, notification-history.jsonl for content, and individual reservation records for in-flight submissions.",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L15-L18",
+          "version": "repo-lines-v1:sha256:0d193c1cb4aeeecf7d6e7c04a7d2727377900d75f255dc731cd5a6556d903275:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGQxZWVmNmJkMTVhNTU3MjQ0ODRmNTM1OGFiMzVjY2YyNjk1MDIzNjM5NmM0OGI0MTYyZGI0YjRlZjc5ZTZmZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjVmZmY2ZDVhNjNlMTc5NWM4NWFlYTA2YzZkMjgwNWNlMDk0ZjQ2N2NmM2RhOTBlYzE5YmY2Y2NlNDI3MGI1YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTExM2UzYWQzMmI0ZWRiYzcwZDg1ZThmYmE2OTVmNzUyNzQzN2RiNDU4YzFlODE0YTg1OWY2NzM5MTYzZTJjNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmJhMWIyMGIxZjRkNGQ3NzI5MzYxZGM4ZTA5YzAxZTg0MDA5NmEzNWExNTcyNmE3NDNhZTZjOGViNWI4MWRjYiJ9"
+        },
+        {
+          "resource": "repo://notify-core.mjs#L274-L279",
+          "version": "repo-lines-v1:sha256:a8c528c5ee6e8f31c32882fe0cb245601c4121eebf569bb0903a0f833f86c72a:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjdlNTc4OGQ1ZDlkNzNkMjRhODFkYmMwYTVhNzRiZmE4MmM5YzNiM2FmOTllNTJhZjc5NmU5MGI0NjhhOGEzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDBjZDkxMDY4NWMwYTdlM2ZlYjk5MjEwMTJmODZjYmM4ZjMxZTM4M2EzMTA3YmJiMDY2ODA0ZjNkYzNkMjE2MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGFkMWQ0NzYxMDU1MTVkNjUwNGNmOTRhM2IyY2U0MzNiZWVjZGU3NzJkZmQ1YmQ4MDlkNzgxOTI2NDQ3ZDdmZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9c3c0a2e37704497bec953118a43625a",
+      "statement": "Quiet hours suppress non-critical alerts during configured time windows unless the severity is 'critical' or 'high'.",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L214-L215",
+          "version": "repo-lines-v1:sha256:eecacfc790bac90903b1923d4def39989e7f119b696c9c5db23d6dd78a7e141c:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDI2MGM1OTA1ZDUzZDI2YTk4ZGY5OTE3YjAyYTUwNzAxOGY3MjRkMGQ3ZDA2YTI4YTk3YjE2Y2FlYTAyODkzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTg4ZDE2ODgwZTMxMTAxNTFiMGE1YjQyZmEyZTAyNGUyYWJlZGM3NzIyMGQ4NDY3YjE0NjJjZWQxODJjNGU4MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmE3YzU4MWI0M2E2OTYwYzI5NGI4NjFkYTE1NzY0N2IyZjE4ZDQzMjEzNTJjMWFjZWNkMjhlNGVlZGU3ODgxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQ3MDhiNjUzZjBmNDYxOTgwOWI1MjExZDc0NjZjZDdkOGYyZDFiNTAxOGE1YTJhMjcxNzczM2UwYWU3YzQwZSJ9"
+        },
+        {
+          "resource": "repo://notify-core.mjs#L246-L248",
+          "version": "repo-lines-v1:sha256:2536982770afeffd01e4709149365244b17956334127161a6d0b512ff595ef40:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTk3YzUzNWNlODliOTEyYTc1NDljY2I0NWQ5ZjdiYmJhZDM0ODQ4YzlmZjk0MjE3OTVkNmQ1NmM3ZDIxZWIyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmNiMDJkZjM2ZWUyODIwNzYzMzc4ZTVmYTYxM2NlZWY0MzBiYTU4MzcyZGU5ZDQ2ODFlNDE1YThlYjdjZmMzZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWRlMmIyNzlhZmEzNDNkMDljYzAzNDUzMTA2NmMzNzZkOGRmNjM1NWZlNTg4ZGEyYzhiM2JkZmIzMGNjNjZlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTdiMGUxNzM0ZTFlMTE2YzczZjMyODI0YjIzNTAwZTA0YzA2OTFmNWJkYjg0MzRlNjE3NjIxYzg1Yzc5YjlmYyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-09T22:07:13.679Z"
+  }
+}

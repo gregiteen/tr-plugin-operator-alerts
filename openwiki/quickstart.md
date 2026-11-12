@@ -6,7 +6,10 @@ tags: [wiki, documentation, knowledge-graph]
 sources:
   - id: openwiki-source-2ce721d3119927128e317e53
     resource: repo://INSTRUCTIONS.md
-generated: { by: "openwiki/0.7.3", at: "2026-11-05T02:30:16.867Z" }
+generated: { by: "openwiki/0.7.3", at: "2026-11-09T22:07:13.679Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-09T22:07:13.679Z
 ---
 
 # OpenWiki Quickstart
@@ -15,9 +18,10 @@ OpenWiki is the documentation and knowledge graph system integrated with Total R
 
 ## Key Features
 
-- **Evidence-backed documentation** - All claims are tied to source code evidence
+- **Evidence-backed documentation** - All claims are tied to source code evidence (repo://INSTRUCTIONS.md)
 - **Knowledge graph** - Relationships between concepts and components
 - **Just-in-time context** - Retrieve relevant information as needed
+- **Automatic regeneration** - Pages update automatically from source changes (repo://INSTRUCTIONS.md)
 
 ## Getting Started
 
@@ -43,5 +47,6 @@ total-recall openwiki regenerate
 
 If retrieval tools are unavailable, read `openwiki/quickstart.md` directly and follow its links to relevant pages.
 
-<!-- openwiki: broken internal link [../architecture/openwiki.md] file "../architecture/openwiki.md" does not exist. Fix the href or restore the target, then delete this comment. -->
-For more information, see the [OpenWiki Architecture](../architecture/openwiki.md) page.
+<!-- openwiki: broken internal link [../architecture/core.md] file "../architecture/core.md" does not exist. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [../operations/channels.md] file "../operations/channels.md" does not exist. Fix the href or restore the target, then delete this comment. -->
+For more information, see the [Core Architecture](../architecture/core.md) and [Operations](../operations/channels.md) pages.
