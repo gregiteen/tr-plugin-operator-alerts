@@ -1,4 +1,4 @@
-import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel } from './notify-core.mjs';
+import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel, notificationStatus } from './notify-core.mjs';
 
 const USAGE = `usage:
   total-recall alerts send --title T --message M [--channels os,email,sms,webhook,github] [--event-id ID]
@@ -6,7 +6,8 @@ const USAGE = `usage:
   total-recall alerts test [--channels ...]     dry-run every configured channel
   total-recall alerts config                    show the merged config (secret names only)
   total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
-  total-recall alerts log [--limit N] [--json]  recent submissions from the ledger`;
+  total-recall alerts log [--limit N] [--json]  recent submissions from the ledger
+  total-recall alerts status [--check] [--json]  redacted route and ledger summary; optional local dry run`;
 
 function flags(args) {
   const a = { _: [] };
@@ -14,6 +15,7 @@ function flags(args) {
     const t = args[i];
     if (t === '--dry-run') a.dry = true;
     else if (t === '--json') a.json = true;
+    else if (t === '--check') a.check = true;
     else if (t.startsWith('--')) a[t.slice(2)] = args[++i];
     else a._.push(t);
   }
@@ -26,6 +28,11 @@ async function execute(argv = []) {
   const a = flags(args.slice(1));
   if (['help', '--help', '-h'].includes(sub) || args.includes('--help')) {
     console.log(USAGE);
+    return;
+  }
+  if (sub === 'status') {
+    if (args.slice(1).some(arg => arg !== '--check' && arg !== '--json')) throw new Error('Unexpected status arguments');
+    console.log(JSON.stringify(await notificationStatus(loadConfig(), { check: a.check })));
     return;
   }
   if (sub === 'config' && a._[0] === 'set') { console.log(JSON.stringify(setNotificationChannel(a._[1], JSON.parse(a._[2])))); return; }
@@ -61,8 +68,9 @@ async function execute(argv = []) {
 export async function run(argv = []) {
   try { await execute(argv); }
   catch (error) {
-    if (argv.includes('--json')) console.log(JSON.stringify({ ok: false, error: error.message }));
-    else console.error(error.message);
+    const message = argv[3] === 'status' ? 'Could not read alert status.' : error.message;
+    if (argv.includes('--json')) console.log(JSON.stringify({ ok: false, error: message }));
+    else console.error(message);
     process.exitCode = 1;
   }
 }

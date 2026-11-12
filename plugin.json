@@ -2,7 +2,7 @@
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "operator-alerts",
   "name": "Operator Alerts",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours.",
   "author": "Total Recall",
   "license": "MIT",
@@ -22,51 +22,48 @@
       {
         "name": "send",
         "description": "Send an alert (--dry-run to resolve config without sending)",
-        "effect": "send"
+        "effect": "send",
+        "sensitive_output": true
       },
       {
         "name": "test",
         "description": "Dry-run every configured channel",
-        "effect": "read"
+        "effect": "read",
+        "sensitive_output": true
       },
       {
         "name": "config",
         "description": "Read merged settings or save channel settings through SSSS",
-        "effect": "write"
+        "effect": "write",
+        "sensitive_output": true
       },
       {
         "name": "log",
         "description": "Recent sends from the ledger",
-        "effect": "read"
-      }
-    ]
-  },
-  "card_face": {
-    "headline": "Operator Notification Dispatcher",
-    "primary_color": "#ea580c",
-    "secondary_color": "#18181b",
-    "accent_color": "#f97316",
-    "touch_layout": "comfortable",
-    "interactive": true,
-    "quick_actions": [
-      {
-        "subcommand": "test",
-        "label": "TEST DISPATCH"
+        "effect": "read",
+        "sensitive_output": true
       },
       {
-        "subcommand": "config",
-        "label": "CHANNELS"
+        "name": "status",
+        "description": "Read configured routes and redacted receipts with an optional local dry run",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "check", "flag": "--check", "type": "boolean", "label": "Run dry check", "description": "Run a local dry run of the configured routes" }
+        ]
       }
     ]
   },
   "ui": {
+    "home": "home",
+    "design_tokens": "DESIGN.md",
     "elements": [
       {
-        "id": "card",
-        "kind": "card",
-        "tag": "tr-operator-alerts-card",
-        "module": "ui/card.js",
-        "description": "Operator Alerts Dispatcher Card Face"
+        "id": "home",
+        "kind": "panel",
+        "tag": "tr-operator-alerts-home",
+        "module": "ui/home.js",
+        "description": "Dispatch Watch"
       }
     ]
   },
@@ -101,7 +98,7 @@
     "font": "space-grotesk"
   },
   "status": {
-    "command": "log",
+    "command": "status",
     "refresh_seconds": 60
   },
   "distribution": {

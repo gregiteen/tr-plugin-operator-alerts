@@ -279,3 +279,30 @@ export async function sendNotification(opts) {
   }
   return results;
 }
+
+const receiptStates = new Set(['accepted', 'failed', 'pending', 'duplicate', 'suppressed']);
+
+/** Browser-safe evidence from the same configuration, ledger and dry-run path as the CLI. */
+export async function notificationStatus(config, { check = false } = {}) {
+  const configuredChannels = Object.keys(config).sort();
+  const recentReceipts = readNotificationLedger().slice(-12).reverse().flatMap(row => {
+    if (!row || typeof row.channel !== 'string' || !Object.hasOwn(ADAPTERS, row.channel) ||
+        !receiptStates.has(row.status) || typeof row.at !== 'string') return [];
+    const timestamp = Date.parse(row.at);
+    if (!Number.isFinite(timestamp)) return [];
+    return [{
+      channel: row.channel,
+      status: row.status,
+      at: new Date(timestamp).toISOString(),
+      ...(row.outcome === 'unknown' ? { outcome: 'unknown' } : {}),
+    }];
+  });
+  const result = { ok: true, authOwner: 'auth', configuredChannels, recentReceipts };
+  if (check) {
+    const checks = configuredChannels.length ? await sendNotification({
+      title: 'Route readiness', message: 'Local dry run', channels: configuredChannels, config, dry: true,
+    }) : [];
+    result.channelChecks = checks.map(({ channel, status }) => ({ channel, status }));
+  }
+  return result;
+}
