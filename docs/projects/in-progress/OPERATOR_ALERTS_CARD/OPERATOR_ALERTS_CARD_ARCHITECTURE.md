@@ -45,3 +45,7 @@ Keep fixture evidence, installed-host behavior and any provider or device receip
 The sandboxed `tr-operator-alerts-home` element calls the host bridge with `status`. The CLI reads the current authored channel names and an allowlisted receipt projection. The operator may ask for `status --check` to invoke the existing adapters in dry-run mode. Those results contribute channel names and readiness states only. Full results from `send`, `test`, `config` and `log` are sensitive terminal output. A status failure returns a generic error before it reaches the host bridge.
 
 The root `DESIGN.md` defines the Dispatch Watch palette and component roles. Four owner-authored HTML blocks in `ui/chunks` bind safe status fields and reference all operations. The receipt block can open the native Home. Static dispatch guidance provides the CLI route for intentional delivery.
+
+## 2026-11-08 workflow catalog review
+
+Use the existing status receipts and channel checks. Render only safe outcomes, timestamps, and channel labels.

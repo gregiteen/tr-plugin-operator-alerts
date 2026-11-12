@@ -116,3 +116,7 @@ The 15 owner tests passed before this edit. The runtime remains the existing Aut
 | HOME-A3 | P2 | `plugin.json` declares a card and no operation chunks. Ship a native Home, a root design spec and individually authored SSSS blocks for all owner operations. Keep settings writes and live delivery in the owner CLI. |
 
 The Home can distinguish configured routes, local dry-run results and recorded dispatch receipts. Provider acceptance and recipient delivery still require their existing independent evidence. The supported browser contract is based on the current [HTML custom-element standard](https://html.spec.whatwg.org/multipage/custom-elements.html), [HTML controls standard](https://html.spec.whatwg.org/multipage/form-elements.html), and [Google Labs DESIGN.md spec](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md).
+
+## 2026-11-08 workflow catalog review
+
+Global Brain status returned 12 redacted receipt rows. The host correctly refused the raw log operation in the browser. A receipt is not proof of final device delivery.

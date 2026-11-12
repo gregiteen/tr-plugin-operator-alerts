@@ -56,3 +56,7 @@ The Dispatch Watch Home shows configured route names and recent safe receipt sta
 - HOME-R1 covers HOME-A1 and HOME-A2. The Home starts with a read-only status. No browser output contains credentials, recipient identifiers, event IDs, provider IDs or raw diagnostics. Live dispatch and settings writes remain terminal operations.
 - HOME-R2 covers HOME-A3. Hand-author a root `DESIGN.md` and semantic SSSS blocks for routing policy, dry-run readiness, recorded receipts and deliberate dispatch. All five declared operations appear in the catalog. The read-only status exposes only bounded safe fields.
 - HOME-R3 requires isolated source, package, authoring and CLI verification on the Mac mini. Assess recipient delivery separately under its existing owner gate.
+
+## 2026-11-08 workflow catalog review
+
+Expose independent receipt outcome and channel-readiness views using redacted status. Keep raw logs and real dispatch under their existing boundaries.

@@ -41,3 +41,7 @@ This sequence governs final acceptance for both capability and card work. See th
 1. Add safe status and deliberate dry-run projection to the existing CLI. Preserve the original output contracts and declare them sensitive for the browser.
 2. Hand-author the root design specification, native Dispatch Watch Home and four topic blocks. Remove the old card declaration and files. Package the owner assets and keep the existing Auth verification grants.
 3. Verify actual read-only CLI behavior, redaction, empty and failed data, and dry runs with the Mac mini owner suite. Validate the exact files using the candidate creator and SSSS chunk commands, and inspect the npm pack. Record source and runtime verification separately.
+
+## 2026-11-08 workflow catalog review
+
+Author focused owner SSSS documents using the declared operation IDs and existing output. Validate the installed catalog and owner tests. Record local evidence separately from provider configuration and external delivery.

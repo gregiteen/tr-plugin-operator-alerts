@@ -72,3 +72,10 @@ See [current audit](OPERATOR_ALERTS_CARD_AUDIT.md#2026-11-05-capability-audit) a
 | 2026-11-05T23:51:49Z | Codex | Reserved per-channel event IDs before submission and required provider acceptance evidence | Isolated Mac mini suite 13/13. Extracted offline package and host-shaped help passed. Concurrent and ambiguous acceptance fixtures passed. Real provider and device delivery plus reconciliation remain open. | `notify-core.mjs`, `cli.mjs`, `alerts.spec.mjs` |
 | 2026-11-08T09:56:00Z | Codex | Completed native Home audit and plan before implementation | Baseline owner suite passed 15/15 on the Mac mini. Existing raw outputs need a restricted browser boundary and a safe status projection. | [Native Home audit](OPERATOR_ALERTS_CARD_AUDIT.md#2026-11-08-native-home-audit) |
 | 2026-11-08T10:04:00Z | Codex | Implemented and verified Dispatch Watch with the candidate runner | 17/17 owner tests, 10/10 creator checks, 4/4 block validations and 5/5 operation coverage. Fixed a missing CLI flag label caught by the initial creator check. The disposable installed CLI and mounted Home showed empty receipts and a deliberate Desktop dry-run result. No notification state was created. | `npm test`, `npm pack --dry-run --ignore-scripts --json`, `record.mjs . --home`, `plugin chunks validate`, `plugin chunks coverage` |
+
+## 2026-11-08 owner workflow verification
+
+- [x] OPERATOR-ALERTS-CAT-01. Verify the owner workflow findings and add the focused block entries. See the corresponding audit for current provider evidence.
+
+- 2026-11-08T23:19Z, Codex. Six blocks cover all five declared operations with zero diagnostics. Mac mini suite passed 17/17. Authenticated `status --json` returned 12 redacted receipts and two channels. `status --check --json` produced two dry-run results. The browser correctly refused the raw log command.
+- Open acceptance. Real external delivery requires separately authorized destinations and observed receipts.
