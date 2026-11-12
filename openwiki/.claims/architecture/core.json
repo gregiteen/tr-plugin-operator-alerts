@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:e8d93dcb3f6c8bc88885dcadff67ab307bea7f48c90fb2bee4b2ac2749c0337c",
+  "claims": [
+    {
+      "id": "claim_02b491af23f24df790b34bd39b3aeafa",
+      "statement": "The notification system uses a layered configuration approach, merging settings from global (`config.json`), project-specific (`.agent/notify.json`), and explicit overrides.",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L49-L70",
+          "version": "repo-lines-v1:sha256:048d80a6cd9a5ab1337e211db739dd72b680efadd761817052d7a73d5e1eb9ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMThjNTE3ZTRkYzU0NzVlYWY0NTM1ODZhNWQ2YzIyM2ZhYzA1NjBmYmE3YjIzMzI4YzBmZGYwYjRmZmI2ZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNlZmQ4NDY0OTUxZmQwMWUzOWViY2VkY2JhNWE4OTE1OTJkMzkwOTUwM2YzMjgyZDNmM2JkYjQyMzUyYzgyYzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0Mzg4OGU4NDBhNTk0NmRmYmY4YTI2NGYyY2RjN2M4NmNlYzBjNGZmN2E3NTEyYWE3ZTYzODlkMzMzN2UyNjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cfa02967202f4e3d8b772e68b954cc3c",
+      "statement": "Channel adapters (e.g., `email`, `sms`, `slack`) are dynamically selected and executed based on the `channels` parameter provided in the notification request.",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L168-L281",
+          "version": "repo-lines-v1:sha256:e92bae0d60185cbfc908a59b0f06194059bb85d784bb5166674cf22ec0754f74:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhYjlmNWVlMjc3ZDc2Y2NkYTQ2MjJlZGQwYTNiODhlNWQyZGNiZThlMTU3ZGI5NTNlYjkwOTE3YTQ4NjRjYWQwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1MzY2MWMyYzEzNjk2ZDJlNTlmMTg5YmVlMTAzMDkyOWY4NzdiNjUyNjRhYjI0NmU1YTNhODM1ZTkzYWVlZGExIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_c022efef2baf411f9a39cd74d225332d",
+      "statement": "The system ensures idempotency by reserving event IDs before dispatch and checking for duplicates in the ledger (`sent.jsonl`).",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L218-L226",
+          "version": "repo-lines-v1:sha256:8806594d5f2d8cf7e72b783b362e55d4d5fe47b73d95a733bc1527df221c9f1e:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDY1OTVmNGVlNWZmNjNkNTA5NTA0MTlkYzM0NDE0NTEzODUxZGM5NzM2ZmQxN2E0ZjdiZmE5MzBiMjYxYjZmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTg2MGRmYjU3MzkwYzBhNGE3ZDZlNWU4YjFjNWUxZDkyOTdiZWE2NmQwYzhmNDcwNDVmZDkxZjZmYjcwOTAwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDhmMjgzMGM2YjFmNjlkYWJhMTIzZmU4YzhiZDY2NTYxNDdiMDk3YTViMTI1YmZlNDg3OTZiNmY5OTY0Nzg0ZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_43e5d2eaa3e44007b36787fba8a8a74f",
+      "statement": "Notifications are logged in both a ledger (`sent.jsonl`) and a human-readable history file (`notification-history.jsonl`).",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L14-L17",
+          "version": "repo-lines-v1:sha256:2efb6f625b8ffdab3ead95bcff51f5f508f30c891bbeac869d9b9166f3c3d6d7:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmI3YjllNmYxY2EzNDU2NmUxNDhiNDcwOTYwMTFjNzg5YTRjMmY3ZGQwZGM1YzEyY2RiN2IyOTlhOTIwNWViZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTA3ZTM0ZGNmY2M5YzFiZTBlMjYyMTA0MDQwM2YyZWIzNjViZTcxNGZhYTQ0MDBjM2FmZGE1YWY4MWIwYmNlYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTI2OTIwOTE0OTg3Mzc4MjQ3MzlkOTY1YzhhNGVkODBlYzNmNTBkZTQyMzc1YTI3Yzc4YmNhNTI2OTk0OWFlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGY0N2YyNjQ2MGI2Y2E5NGNkYmI0MDNlMWVmYmY3YWQxYTc5NmE3OWFjM2ViMzBiYTQ1ODY0NDM3N2NkZGZmZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_07a97f840ddc4fb08f627d8feab48d03",
+      "statement": "The UI component (Operator Alerts Card) manages screen states (`dispatch`, `channels`, `test`, `log`) and uses CSS custom properties for styling.",
+      "evidence": [
+        {
+          "resource": "repo://docs/projects/in-progress/OPERATOR_ALERTS_CARD/OPERATOR_ALERTS_CARD_ARCHITECTURE.md#L20-L41",
+          "version": "repo-lines-v1:sha256:25a703e453f40bca69eedae584b4b9a1127d7ccbf7e35f3cddb155efec0d5e94:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4MTMzZjE1ZTlmMWZkZjEzYTA5ODI5MmYyNjY4NGE3ZGJkYTBmN2UxNDdlNDIxZThkYzk0NjliZmM4MDU1NTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzZjhjODY0MWIzNzM4NjFhMmRiZjYzZGZlZGY1ZTQ1YzA2MTZlYjFmMjhkMmY1OGMxMzk5OTQyZDcxYjc0ZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_277c695cb56b4f5b9b5e8394cfb862f9",
+      "statement": "The system supports quiet hours for non-critical alerts, which are suppressed unless explicitly overridden.",
+      "evidence": [
+        {
+          "resource": "repo://notify-core.mjs#L174-L176",
+          "version": "repo-lines-v1:sha256:dca8f383fd64a9b1ff699595c0dcbb62413cef561dc6df5522a1e318fa3b84e1:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYwYWQwZjhmNjllZWM4NWI1N2M5ZDA1YzVmZTc4MmFjZGE4ZDg2ODE5YjhkZTQyMDRjOWQzZTM3ZjgxMjcyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU5MTcwZDVkMzVmNTZlNjFkZTA4YzYzNzU3Y2NhMGI0Mzk4OTdlMjY2OTdiYzg4NmY0OGZiMzc4MTY3YzE0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDk3M2Y0YzQxMDY4YTRkODA4YzA1MDAwZDZlYTRiMTQxMjUxM2RhNTgxMDZjMWI3NzE2YTZiMGZkZmM0NjU5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU2MzY5ZGJmOGRiOTc0OTg5NjhiNzU1NTA5NGEyZGRkMzkwNjFkMzlkOGI2MDA0MWQ1YmU4ZGVkNTVhNDIyYSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-09T22:07:13.679Z"
+  }
+}
