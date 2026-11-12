@@ -3,15 +3,15 @@ type: workflow
 title: Dispatch Workflow
 description: Step-by-step workflow for dispatching alerts across configured channels.
 tags: [workflow, alerts, notifications]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-09T22:07:13.679Z
 sources:
   - id: openwiki-source-6e6e0516c7e2cc93dd718b69
     resource: repo://cli.mjs
   - id: openwiki-source-d96a646af58ee94a8d28d637
     resource: repo://notify-core.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-09T22:07:13.679Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-12T21:01:26.550Z
 ---
 
 # Dispatch Workflow

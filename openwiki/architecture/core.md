@@ -5,7 +5,7 @@ description: Overview of the core system components and their interactions in th
 tags: [architecture, notifications, alerts]
 verified:
   - by: openwiki/0.7.3
-    at: 2026-11-09T22:07:13.679Z
+    at: 2026-11-12T21:01:26.550Z
 sources:
   - id: openwiki-source-42e1bef72df8539842a14a49
     resource: repo://docs/projects/in-progress/OPERATOR_ALERTS_CARD/OPERATOR_ALERTS_CARD_ARCHITECTURE.md

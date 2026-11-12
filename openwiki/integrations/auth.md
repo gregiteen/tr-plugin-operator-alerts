@@ -3,9 +3,6 @@ type: integration
 title: Auth Integration
 description: How the system integrates with Total Recall Auth for credential management and secure operations.
 tags: [authentication, credentials, security]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-09T22:07:13.679Z
 sources:
   - id: openwiki-source-682b3a55d56fdd7d71929a0b
     resource: repo://auth-client.mjs

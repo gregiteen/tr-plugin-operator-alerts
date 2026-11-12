@@ -1,12 +1,12 @@
 {
-  "startedAt": "2026-11-10T18:36:40.581Z",
-  "completedAt": "2026-11-10T18:39:41.977Z",
-  "sourceCommit": "cb2832158b59e174b65beaa1c887334b1ebbe166",
-  "action": "refreshed",
+  "startedAt": "2026-11-12T21:37:53.750Z",
+  "completedAt": "2026-11-12T21:39:47.769Z",
+  "sourceCommit": "1aec8856e16b8b49f53a62d1fffb723c5089f47d",
+  "action": "partial",
   "mode": "update",
   "exitCode": 0,
   "signal": null,
   "error": "",
-  "stdout": "Ingesting from LangSmith…\nLangSmith is not configured for this repository.\nDocumenting page 2 of 5 · /openwiki/integrations/auth.md\nDocumenting page 3 of 5 · /openwiki/operations/channels.md\nDocumenting page 4 of 5 · /openwiki/workflows/dispatch.md\nDocumenting page 5 of 5 · /openwiki/quickstart.md\nFinalizing repository wiki\n",
+  "stdout": "Ingesting from LangSmith…\nLangSmith is not configured for this repository.\nResuming repository wiki planning\nDocumenting page 1 of 5 · /openwiki/architecture/core.md\nDocumenting page 2 of 5 · /openwiki/integrations/auth.md\n/openwiki/integrations/auth.md was restored after its worker exited without submitting. It was skipped for this update and will be reconsidered on the next update.\nDocumenting page 3 of 5 · /openwiki/operations/channels.md\n/openwiki/operations/channels.md was restored after its worker exited without submitting. It was skipped for this update and will be reconsidered on the next update.\nDocumenting page 4 of 5 · /openwiki/workflows/dispatch.md\nDocumenting page 5 of 5 · /openwiki/quickstart.md\nFinalizing repository wiki\n",
   "stderr": ""
 }
