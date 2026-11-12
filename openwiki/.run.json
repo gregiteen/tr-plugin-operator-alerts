@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "runId": "298e5413-c954-4f2b-9c70-2b5b06638543",
+  "mode": "update",
+  "phase": "planning",
+  "startedAt": "2026-11-12T21:44:55.834Z",
+  "language": "en",
+  "languageChanged": false,
+  "requiredRewritePages": [],
+  "initialPages": [
+    "/openwiki/architecture/core.md",
+    "/openwiki/integrations/auth.md",
+    "/openwiki/operations/channels.md",
+    "/openwiki/quickstart.md",
+    "/openwiki/workflows/dispatch.md"
+  ],
+  "sourceFingerprint": "sha256:e2178e5ee7b44124a02a74a181e8d3d3c2d2a5f283f6e548eb041e04ef54e541",
+  "targetGitHead": "88a95c8284641f0bbddffb68c4e32f91c39d7b89",
+  "actor": {
+    "producerActor": "openwiki/0.7.3",
+    "metadataModel": "deepseek/deepseek-chat"
+  },
+  "previousLastUpdate": {
+    "updatedAt": "2026-11-12T21:39:46.994Z",
+    "command": "update",
+    "gitHead": "cb2832158b59e174b65beaa1c887334b1ebbe166",
+    "model": "deepseek/deepseek-chat",
+    "status": "interrupted",
+    "language": "en"
+  },
+  "baseGitHead": "cb2832158b59e174b65beaa1c887334b1ebbe166",
+  "beforeContentSnapshot": "90346525dcfbf356f5dc50ecdca00a3599ea44788f59eae14a61d4a340fce911",
+  "preparedWiki": {
+    "generatedProvenance": [
+      {
+        "page": "/openwiki/architecture/core.md",
+        "bodyHash": "cea8056399b792994908d03a6a21d9a65a5b65122b2b70743aa8bafd6f8b1160",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-09T22:07:13.679Z"
+        }
+      },
+      {
+        "page": "/openwiki/integrations/auth.md",
+        "bodyHash": "a766ecb2660c62d7682dd866a61fe32644c651345d497afc8daf4e6e039ece02",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-09T22:07:13.679Z"
+        }
+      },
+      {
+        "page": "/openwiki/operations/channels.md",
+        "bodyHash": "3187bdf381701617d44ff9b33e91335394913671e6e94003b37285e71485a4f1",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-09T22:07:13.679Z"
+        }
+      },
+      {
+        "page": "/openwiki/quickstart.md",
+        "bodyHash": "4360232f1c240fe6b683422b071e3d9d33c19e014e55140df72769b6dd989b77",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-09T22:07:13.679Z"
+        }
+      },
+      {
+        "page": "/openwiki/workflows/dispatch.md",
+        "bodyHash": "569d74ef823f7e7c8fb746a3424b43a249ece0d8245c99f1c8fc9ad7f56041cc",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-09T22:07:13.679Z"
+        }
+      }
+    ]
+  }
+}

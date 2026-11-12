@@ -1,12 +1,12 @@
 {
-  "startedAt": "2026-11-12T21:37:53.750Z",
-  "completedAt": "2026-11-12T21:39:47.769Z",
-  "sourceCommit": "1aec8856e16b8b49f53a62d1fffb723c5089f47d",
+  "startedAt": "2026-11-12T21:44:54.054Z",
+  "completedAt": "2026-11-12T21:45:12.219Z",
+  "sourceCommit": "88a95c8284641f0bbddffb68c4e32f91c39d7b89",
   "action": "partial",
   "mode": "update",
-  "exitCode": 0,
+  "exitCode": 1,
   "signal": null,
   "error": "",
-  "stdout": "Ingesting from LangSmith…\nLangSmith is not configured for this repository.\nResuming repository wiki planning\nDocumenting page 1 of 5 · /openwiki/architecture/core.md\nDocumenting page 2 of 5 · /openwiki/integrations/auth.md\n/openwiki/integrations/auth.md was restored after its worker exited without submitting. It was skipped for this update and will be reconsidered on the next update.\nDocumenting page 3 of 5 · /openwiki/operations/channels.md\n/openwiki/operations/channels.md was restored after its worker exited without submitting. It was skipped for this update and will be reconsidered on the next update.\nDocumenting page 4 of 5 · /openwiki/workflows/dispatch.md\nDocumenting page 5 of 5 · /openwiki/quickstart.md\nFinalizing repository wiki\n",
-  "stderr": ""
+  "stdout": "",
+  "stderr": "Repository planning worker exited without submit_plan.\n"
 }
