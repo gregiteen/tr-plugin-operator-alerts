@@ -230,17 +230,19 @@ function logMarkdown(title, message, results, severity, source) {
 
 export async function sendNotification(opts) {
   const {
-    title, message, channels = ['os'], eventId = null, severity = 'info', source = '',
+    title, message, channels = null, eventId = null, severity = 'info', source = '',
     dry = false, quietHours = null, cwd = process.cwd(), config = null,
   } = opts;
-  if (!Array.isArray(channels) || !channels.length) throw new Error('Select at least one notification channel');
   const cfg = config || loadConfig(cwd);
+  const configured = Object.keys(cfg);
+  const resolvedChannels = channels === null ? (configured.length ? configured : ['os']) : channels;
+  if (!Array.isArray(resolvedChannels) || !resolvedChannels.length) throw new Error('Select at least one notification channel');
   const priorRows = dry ? [] : readNotificationLedger();
   if (!dry) history.read([]); // Resolve persistence before any external submission.
   const critical = severity === 'critical' || severity === 'high';
   const quiet = !critical && inQuietHours(quietHours);
   const results = [];
-  for (const channel of new Set(channels)) {
+  for (const channel of new Set(resolvedChannels)) {
     const base = { channel, event_id: eventId, at: new Date().toISOString() };
     if (!Object.hasOwn(ADAPTERS, channel)) { results.push({ ...base, status: 'failed', error: 'Notification channel is unavailable' }); continue; }
     if (quiet && channel !== 'os') { results.push({ ...base, status: 'suppressed', reason: 'quiet-hours' }); continue; }

@@ -10,9 +10,16 @@
     "alerting"
   ],
   "gate": {
-    "tasks": ["Send the operator an alert", "Test alert channels", "Read the alert log"],
+    "tasks": [
+      "Send the operator an alert",
+      "Test alert channels",
+      "Read the alert log"
+    ],
     "owned_commands": [
-      { "pattern": "(terminal-notifier|notify-send)\\s", "use": "total-recall alerts send --title <title> --message <message>" }
+      {
+        "pattern": "(terminal-notifier|notify-send)\\s",
+        "use": "total-recall alerts send --title <title> --message <message>"
+      }
     ]
   },
   "cli": {
@@ -49,7 +56,13 @@
         "effect": "read",
         "output": "json",
         "args": [
-          { "name": "check", "flag": "--check", "type": "boolean", "label": "Run dry check", "description": "Run a local dry run of the configured routes" }
+          {
+            "name": "check",
+            "flag": "--check",
+            "type": "boolean",
+            "label": "Run dry check",
+            "description": "Run a local dry run of the configured routes"
+          }
         ]
       }
     ]
@@ -104,5 +117,19 @@
   "distribution": {
     "tier": "official",
     "license": "open"
-  }
+  },
+  "reuse": {
+    "commands": [
+      "total-recall ssss status",
+      "total-recall auth session"
+    ],
+    "owned": "Operator alert rules, delivery history, and multi-channel incident notification dispatch."
+  },
+  "skills": [
+    {
+      "id": "operator-alerts",
+      "path": "./skills/operator-alerts/SKILL.md",
+      "description": "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours."
+    }
+  ]
 }

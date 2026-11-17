@@ -52,7 +52,8 @@ async function execute(argv = []) {
   if (sub === 'send' || sub === 'test') {
     const test = sub === 'test';
     if (!test && (!a.title?.trim() || !a.message?.trim())) throw new Error('Alert title and message are required');
-    const channels = (a.channels || (test ? Object.keys(config).join(',') : 'os')).split(',').map(s => s.trim()).filter(Boolean);
+    const configured = Object.keys(config);
+    const channels = (a.channels || (configured.length ? configured.join(',') : 'os')).split(',').map(s => s.trim()).filter(Boolean);
     const results = await sendNotification({
       title: a.title || 'Notification test', message: a.message || 'Dry run of every configured channel.',
       channels, eventId: a['event-id'], severity: a.severity, source: a.source,

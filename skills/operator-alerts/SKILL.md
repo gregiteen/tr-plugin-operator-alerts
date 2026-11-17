@@ -1,0 +1,29 @@
+---
+name: operator-alerts
+description: "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours."
+version: 1.1.0
+repo_scoped: false
+---
+
+# Operator Alerts
+
+Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours.
+
+## When to Use
+
+Use the `operator-alerts` Total Recall plugin (`total-recall alerts`) instead of ad-hoc scripts or raw commands whenever working on operator alerts tasks.
+
+## Commands
+
+```bash
+total-recall alerts --help
+total-recall alerts send  # Send an alert (--dry-run to resolve config without sending)
+total-recall alerts test  # Dry-run every configured channel
+total-recall alerts config  # Read merged settings or save channel settings through SSSS
+total-recall alerts log  # Recent sends from the ledger
+total-recall alerts status  # Read configured routes and redacted receipts with an optional local dry run
+```
+
+## Owned Raw Commands
+
+This plugin owns: `(terminal-notifier|notify-send)\s`.

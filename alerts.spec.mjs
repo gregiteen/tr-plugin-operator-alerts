@@ -27,6 +27,17 @@ const config = {
 async function core() { return import('./notify-core.mjs'); }
 
 describe('operator-alerts core', () => {
+  it('defaults to all configured channels when channels is omitted', async () => {
+    const { sendNotification } = await core();
+    const multi = {
+      os: {},
+      telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345' },
+    };
+    const r = await sendNotification({ title: 't', message: 'm', dry: true, config: multi });
+    expect(r.map((x) => x.channel)).toEqual(['os', 'telegram']);
+    expect(r.map((x) => x.status)).toEqual(['dry-run', 'dry-run']);
+  });
+
   it('dry-run resolves config and sends nothing', async () => {
     const f = vi.spyOn(globalThis, 'fetch');
     const { sendNotification } = await core();
