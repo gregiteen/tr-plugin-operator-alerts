@@ -1,0 +1,42 @@
+# ALERT_RESPONDER — Project Tracker
+
+> **Project Prefix**: `ALERT_RESPONDER`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Claude Code
+> **Date**: 2026-11-24
+> **Based on Plan**: `ALERT_RESPONDER_DEVELOPMENT_PLAN.md`
+
+---
+
+## Phase 0: Audit & Baseline Verification
+- [x] Audit findings A-001 through A-005 in [ALERT_RESPONDER_AUDIT.md](ALERT_RESPONDER_AUDIT.md)
+- [x] Baseline suite: 18/18, exit 0
+
+## Phase 1: Responder (A-001 to A-004)
+- [x] `responder.mjs` decisions, task text, state
+- [x] `responder-run.mjs` Metaharness dispatch and failure alert
+- [x] `notify-core.mjs` hook and `respond` option
+- [x] `cli.mjs` / `plugin.json` `responder` subcommand
+- [x] `responder.spec.mjs`
+- [x] README and skill
+
+## Phase 2: Verification
+- [x] Full suite with real exit code
+- [x] Installed on the Mac mini, enabled, one real alert started a Metaharness job
+- [x] Repeat alert recorded as duplicate
+
+## Related fixes owned elsewhere (audit A-005)
+- [ ] total-recall core: daemon PATH order (git update alert). Source fixed and tested in the checkout, uncommitted; the daemon runs the installed package, so the alert continues until a release is installed
+- [x] system-monitor: ENOTEMPTY on a busy cache reported as failure. Fixed in the linked checkout, 29/29 cleanup tests; uncommitted. Disk is still below the 25 GiB floor
+- [ ] automations: `dream --all-brains` timeout. Diagnosed: 71 brains need about 23 minutes against the 600 s runner limit; has failed every night since 2026-11-21. Needs a time budget and rotating cursor in core `src/cli/dream.mjs`
+- [ ] skill-manager: missing `plugins/collab` root. Diagnosed: stale root in `optimizer_config.roots`; `validateConfig` aborts on a missing root (`cli.mjs:23`). Handed to the responder as its first real alert (job mwv86jef-40f66512)
+
+## Action Log
+| Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-11-24T21:37Z | Claude Code | Read 2026-11-24 alert history, `automations show` for four failed tasks, reproduced git check under the daemon PATH order | Root causes in audit A-005 | `PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin total-recall git cli --json` → `/usr/bin/git`, 15 behind |
+| 2026-11-24T21:37Z | Claude Code | `npx vitest run *.spec.mjs` baseline | 18/18 passed, exit 0 | — |
+| 2026-11-24T21:41Z | Claude Code | Added `responder.mjs`, `responder-run.mjs`, `responder.spec.mjs`; hook in `notify-core.mjs`; `responder` subcommand in `cli.mjs` and `plugin.json`; README and skill | `npx vitest run *.spec.mjs` → 3 files, 29 tests, exit 0 | — |
+| 2026-11-24T21:42Z | Claude Code | `plugin install <checkout> --replace`, `alerts responder set` (enabled, workspace), live alert 1 | Failure found: `route --execute` refuses a workspace that is not a git repository, and the runner recorded the dead job as dispatched | job mwv7zoor-fc3b23f3 |
+| 2026-11-24T21:44Z | Claude Code | Runner now asks `route` for the harness, starts it with `dispatch --stdin --background`, and watches the job through its start | Live alert 2 failed correctly (missing `--stdin`), operator alert sent; live alert 3 started Codex, which died after 15 s: its configured default model is not available to the signed-in account | jobs mwv81wgy-1418d278, mwv82zq2-ece2ef8a |
+| 2026-11-24T21:46Z | Claude Code | Runner tries the next ranked harness when a job dies in the first 45 s; hourly cap counts one row per start (it counted two) | Suite 29/29, exit 0. Live alert 4: Codex refused, Claude started and running. Repeat alert → `duplicate`; an alert during the cap → `rate-limited` | job mwv86jef-40f66512, `alerts responder log` |

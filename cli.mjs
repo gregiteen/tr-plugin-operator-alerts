@@ -1,8 +1,11 @@
 import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel, notificationStatus } from './notify-core.mjs';
+import { readResponderConfig, writeResponderConfig, readResponderLog } from './responder.mjs';
 
 const USAGE = `usage:
   total-recall alerts send --title T --message M [--channels os,email,sms,webhook,github] [--event-id ID]
-                                  [--severity info|high|critical] [--source S] [--quiet-hours 22-7] [--config file] [--dry-run] [--json]
+                                  [--severity info|high|critical] [--source S] [--quiet-hours 22-7] [--config file] [--dry-run] [--no-respond] [--json]
+  total-recall alerts responder [status|enable|disable|log [--limit N]]   agent started for each delivered alert
+  total-recall alerts responder set <JSON>      workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd
   total-recall alerts test [--channels ...]     dry-run every configured channel
   total-recall alerts config                    show the merged config (secret names only)
   total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
@@ -16,6 +19,7 @@ function flags(args) {
     if (t === '--dry-run') a.dry = true;
     else if (t === '--json') a.json = true;
     else if (t === '--check') a.check = true;
+    else if (t === '--no-respond') a.noRespond = true;
     else if (t.startsWith('--')) a[t.slice(2)] = args[++i];
     else a._.push(t);
   }
@@ -33,6 +37,20 @@ async function execute(argv = []) {
   if (sub === 'status') {
     if (args.slice(1).some(arg => arg !== '--check' && arg !== '--json')) throw new Error('Unexpected status arguments');
     console.log(JSON.stringify(await notificationStatus(loadConfig(), { check: a.check })));
+    return;
+  }
+  if (sub === 'responder') {
+    const action = a._[0] || 'status';
+    if (action === 'enable' || action === 'disable') { console.log(JSON.stringify(writeResponderConfig({ enabled: action === 'enable' }))); return; }
+    if (action === 'set') { console.log(JSON.stringify(writeResponderConfig(JSON.parse(a._[1])))); return; }
+    if (action === 'log') {
+      const limit = Number(a.limit ?? 20);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new Error('Log limit must be an integer from 1 to 1000');
+      console.log(JSON.stringify(readResponderLog().slice(-limit)));
+      return;
+    }
+    if (action !== 'status') throw new Error('Use responder status, enable, disable, set <JSON> or log');
+    console.log(JSON.stringify({ ok: true, config: readResponderConfig(), recent: readResponderLog().slice(-5).reverse() }));
     return;
   }
   if (sub === 'config' && a._[0] === 'set') { console.log(JSON.stringify(setNotificationChannel(a._[1], JSON.parse(a._[2])))); return; }
@@ -57,9 +75,12 @@ async function execute(argv = []) {
     const results = await sendNotification({
       title: a.title || 'Notification test', message: a.message || 'Dry run of every configured channel.',
       channels, eventId: a['event-id'], severity: a.severity, source: a.source,
-      dry: test || a.dry, quietHours: a['quiet-hours'], config,
+      dry: test || a.dry, quietHours: a['quiet-hours'], config, respond: !test && !a.noRespond,
     });
     console.log(JSON.stringify(results, null, 2));
+    // stderr keeps stdout the delivery rows that callers parse.
+    const response = results.response;
+    if (response && response.status !== 'disabled') console.error(`responder: ${response.dry ? 'would be ' : ''}${response.status}${response.reason ? ` (${response.reason})` : ''}${response.error ? ` (${response.error})` : ''}`);
     if (results.some(r => ['failed', 'pending'].includes(r.status) || r.persistence === 'unverified')) process.exitCode = 1;
     return;
   }

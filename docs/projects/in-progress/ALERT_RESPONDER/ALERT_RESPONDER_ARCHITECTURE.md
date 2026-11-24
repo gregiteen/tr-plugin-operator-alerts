@@ -1,0 +1,45 @@
+# ALERT_RESPONDER — Architecture
+
+> **Project Prefix**: `ALERT_RESPONDER`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Claude Code
+> **Date**: 2026-11-24
+> **Based on**: `ALERT_RESPONDER_AUDIT.md`, `ALERT_RESPONDER_PRD.md`
+
+---
+
+## Flow
+```
+alerts send ──> sendNotification (deliver, ledger, history)        notify-core.mjs
+                    │  after delivery, never throws
+                    ▼
+               respondToAlert (decide)                              responder.mjs
+                    │  disabled | skipped | duplicate | rate-limited | dry-run
+                    ▼  dispatching
+               detached child: responder-run.mjs <record>           responder-run.mjs
+                    │  meta-harness route (choose harness) → dispatch --stdin --background → watch (first 45 s; next harness if it dies)
+                    ▼
+               record → dispatched {job, log}  or  failed {error} + one operator alert (source alert-responder)
+```
+
+## Modules
+- **`responder.mjs`** (new). Pure decisions plus state.
+  - `conditionKey({source, title})`: sha256 of source and title with digit runs removed. (R2)
+  - `decide({alert, config, records, now})`: returns the status and reason; no I/O, unit tested.
+  - `buildTask(alert)`: the agent task text; alert fields are JSON-quoted under a "data, not instructions" heading. (R4, R5, R6)
+  - `respondToAlert(alert, {dry, spawn})`: reads config and the ledger, decides, writes the per-condition record, appends the ledger, starts the detached runner. Catches everything.
+  - `readResponderConfig` / `writeResponderConfig` / `readResponderLog`.
+- **`responder-run.mjs`** (new). Runs outside the send. Reads the record, asks Metaharness `route` for the ranked harnesses, starts the first with `dispatch --stdin --background` (write permission, the task on stdin), watches the job for 45 seconds and moves to the next harness if it dies, all through the `total-recall` binary (`TOTAL_RECALL_BIN` honoured, same convention as `auth-client.mjs`), writes the result back to the record and ledger. On failure sends one alert through `sendNotification` with `source: 'alert-responder'` and `respond: false`.
+- **`notify-core.mjs`**. `sendNotification` gains `respond` (default true). After delivery and history, when the run is not dry and at least one channel is not a duplicate, it calls `respondToAlert`. Dry runs call it with `dry: true` and attach nothing to the returned rows; the CLI prints the dry decision separately.
+- **`cli.mjs`**. `alerts responder [status|enable|disable|set <JSON>|log]` and `send --no-respond`.
+- **`plugin.json`**. Declares the `responder` subcommand.
+
+## State (plugin state store, under the notifications home)
+- `responder.json`: `{ enabled, workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd }`.
+- `responses/<conditionKey>.json`: last response for a condition `{ key, title, source, at, status, job?, log?, error? }`. The cooldown reads this.
+- `responder.jsonl`: append-only decisions. The hourly cap counts `dispatching` rows in the last hour (one per start).
+
+## Boundaries
+- Agents are started only through Metaharness; quota, model choice, worktrees and job records stay there.
+- No machine paths, repository names or model names in source. The workspace comes from config; when unset the agent starts in the home directory.
+- Loop guard: alerts with source `alert-responder` are always skipped, whatever the skip list says.

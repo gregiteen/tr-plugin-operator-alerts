@@ -51,6 +51,12 @@
         "sensitive_output": true
       },
       {
+        "name": "responder",
+        "description": "Show, enable, disable or set the agent started for each delivered alert, or read its log",
+        "effect": "write",
+        "output": "json"
+      },
+      {
         "name": "status",
         "description": "Read configured routes and redacted receipts with an optional local dry run",
         "effect": "read",

@@ -147,7 +147,7 @@ describe('operator-alerts manifest', () => {
     const cli = await import('./cli.mjs');
     expect(m.id).toBe('operator-alerts');
     expect(typeof cli.run).toBe('function');
-    expect(m.cli.subcommands.map((s) => s.name)).toEqual(['send', 'test', 'config', 'log', 'status']);
+    expect(m.cli.subcommands.map((s) => s.name)).toEqual(['send', 'test', 'config', 'log', 'responder', 'status']);
     expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log']);
     expect(m.cli.subcommands.at(-1)).toMatchObject({ name: 'status', effect: 'read', output: 'json' });
     expect(m.ui.home).toBe('home');

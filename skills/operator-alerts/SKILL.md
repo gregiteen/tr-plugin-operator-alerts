@@ -27,3 +27,7 @@ total-recall alerts status  # Read configured routes and redacted receipts with 
 ## Owned Raw Commands
 
 This plugin owns: `(terminal-notifier|notify-send)\s`.
+
+## Alert responder
+
+`total-recall alerts responder [status|enable|disable|log|set <JSON>]` controls the agent started through Metaharness for each delivered alert (one per condition per cooldown, capped per hour). `alerts send --no-respond` delivers without starting one. Alerts you send as the responding agent use `--source alert-responder`.

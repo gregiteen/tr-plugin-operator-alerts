@@ -1,0 +1,25 @@
+# ALERT_RESPONDER — Development Plan
+
+> **Project Prefix**: `ALERT_RESPONDER`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Claude Code
+> **Date**: 2026-11-24
+> **Based on Architecture**: `ALERT_RESPONDER_ARCHITECTURE.md`
+
+---
+
+## Phase 0 — Audit and baseline
+Audit complete; baseline suite 18/18.
+
+## Phase 1 — Responder
+1. `responder.mjs`: key, decide, task text, config and ledger, `respondToAlert`.
+2. `responder-run.mjs`: Metaharness route call, record update, failure alert.
+3. `notify-core.mjs`: call the responder after delivery; `respond` option.
+4. `cli.mjs` and `plugin.json`: `responder` subcommand, `send --no-respond`.
+5. `responder.spec.mjs`: decisions (disabled, loop guard, skip list, cooldown, hourly cap, dry run), task text quoting, a send that starts exactly one runner, a responder error that does not fail the send.
+6. README and skill: document the responder.
+
+## Phase 2 — Verification
+1. Full suite, real exit code.
+2. Install the plugin build on the Mac mini, enable the responder, send one real test alert, and read the Metaharness job it started.
+3. Confirm a second identical alert is recorded as a duplicate and starts nothing.

@@ -231,7 +231,7 @@ function logMarkdown(title, message, results, severity, source) {
 export async function sendNotification(opts) {
   const {
     title, message, channels = null, eventId = null, severity = 'info', source = '',
-    dry = false, quietHours = null, cwd = process.cwd(), config = null,
+    dry = false, quietHours = null, cwd = process.cwd(), config = null, respond = true,
   } = opts;
   const cfg = config || loadConfig(cwd);
   const configured = Object.keys(cfg);
@@ -278,6 +278,13 @@ export async function sendNotification(opts) {
   if (!dry && results.some(row => row.status === 'accepted')) {
     try { logMarkdown(title, message, results, severity, source); }
     catch { for (const row of results.filter(item => item.accepted)) row.persistence = 'unverified'; }
+  }
+  // An alert the operator already has on every channel is not offered twice. The responder
+  // never throws and its outcome stays out of the delivery rows callers check.
+  if (respond && results.some(row => row.status !== 'duplicate')) {
+    const { respondToAlert } = await import('./responder.mjs');
+    const response = await respondToAlert({ title, message, eventId, severity, source }, { dry });
+    Object.defineProperty(results, 'response', { value: response, enumerable: false });
   }
   return results;
 }

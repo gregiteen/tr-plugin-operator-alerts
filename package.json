@@ -8,7 +8,7 @@
     "ssss": "ssss"
   },
   "devDependencies": {
-    "total-recall-brain": "3.50.0",
+    "total-recall-brain": "3.50.3",
     "vitest": "^4.1.10"
   },
   "license": "MIT",
@@ -20,6 +20,8 @@
     "LICENSE",
     "auth-client.mjs",
     "notify-core.mjs",
+    "responder.mjs",
+    "responder-run.mjs",
     "ssss-store.mjs",
     "ui/"
   ],
