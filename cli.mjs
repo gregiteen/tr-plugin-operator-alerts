@@ -1,5 +1,5 @@
 import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel, notificationStatus } from './notify-core.mjs';
-import { readResponderConfig, writeResponderConfig, readResponderLog } from './responder.mjs';
+import { readResponderConfig, writeResponderConfig, readResponderLog, RESPONDER_SOURCE } from './responder.mjs';
 
 const USAGE = `usage:
   total-recall alerts send --title T --message M [--channels os,email,sms,webhook,github] [--event-id ID]
@@ -80,7 +80,8 @@ async function execute(argv = []) {
     console.log(JSON.stringify(results, null, 2));
     // stderr keeps stdout the delivery rows that callers parse.
     const response = results.response;
-    if (response && response.status !== 'disabled') console.error(`responder: ${response.dry ? 'would be ' : ''}${response.status}${response.reason ? ` (${response.reason})` : ''}${response.error ? ` (${response.error})` : ''}`);
+    // The responder's own outcome alerts are never answered; saying so only reads like a delivery problem.
+    if (response && response.status !== 'disabled' && !(response.status === 'skipped' && a.source === RESPONDER_SOURCE)) console.error(`responder: ${response.dry ? 'would be ' : ''}${response.status}${response.reason ? ` (${response.reason})` : ''}${response.error ? ` (${response.error})` : ''}`);
     if (results.some(r => ['failed', 'pending'].includes(r.status) || r.persistence === 'unverified')) process.exitCode = 1;
     return;
   }
