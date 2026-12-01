@@ -39,6 +39,13 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 - [ ] automations: `dream --all-brains` timeout. Diagnosed: 71 brains need about 23 minutes against the 600 s runner limit; has failed every night since 2026-11-21. Needs a time budget and rotating cursor in core `src/cli/dream.mjs`
 - [ ] skill-manager: missing `plugins/collab` root. Diagnosed: stale root in `optimizer_config.roots`; `validateConfig` aborts on a missing root (`cli.mjs:23`). Handed to the responder as its first real alert (job mwv86jef-40f66512)
 
+## Failure ownership and release authority (2026-12-01)
+
+- [x] Trace the installed CLI, scheduler, active settings and Metaharness dispatch contract.
+- [ ] Restore the failure handoff, verify project ownership and preserve bounded dispatch.
+- [ ] Verify gated release instructions and document the installed release status.
+- [ ] Run the full owner gates and hand the isolated diff to Metaharness.
+
 ## Action Log
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
 | --- | --- | --- | --- | --- |
@@ -51,3 +58,4 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 | 2026-12-01T20:42Z | Codex | Audited ALERT-REPLY-01 after correcting the historical runner timeout in Automations. | Source also returned exit 0 for a terminal Telegram handoff failure. The poller and CLI will report that terminal outcome as failed. | `notify-core.mjs`, `cli.mjs` |
 | 2026-12-01T20:43Z | Codex | Verified terminal reply behavior in 1.1.5. | All 33 tests and plugin compliance passed. Baseline had 31 tests. The new coverage verifies terminal handoff, no replay and CLI exit 1. | `alerts.spec.mjs`, `npm test`, `total-recall code-quality plugin-check --json` |
 | 2026-12-01T20:48Z | Codex | Released and installed v1.1.5 after integrating upstream main. | The merged suite passed 33 tests. Tag points to `b77852b`. The link install compiled surfaces, then the live poll returned idle with exit 0. Automations 1.4.7 shows the earlier runner timeout as exit 124 with raw child exit 0. | `alerts telegram-replies --json`, `automations show --local --receipt` |
+| 2026-12-01T23:43Z | Codex | Read current scheduler, operator alerts, brain registry, Metaharness dispatch and Deploy contracts. Ran full baseline gates. | Found opt-in routing, lost origin, disabled release authority and unconfirmed-watch defects. Baseline gates passed. Installed responder is enabled. This checkout has no Deploy execution binding. | `alerts responder status --json`, `alerts send --dry-run`, `meta-harness watch mwv86jef-40f66512`, `deploy status --json`, `code-quality run --tier full --json` |

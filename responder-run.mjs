@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PluginStateStore } from './ssss-store.mjs';
-import { RESPONDER_SOURCE } from './responder.mjs';
+import { buildTask, gitRoot, scheduledFailure, RESPONDER_SOURCE } from './responder.mjs';
 
 const STEP_TIMEOUT_MS = 120_000;
 const SETTLE_MS = 45_000;
@@ -19,7 +19,7 @@ const FINISHED = new Set(['failed', 'cancelled', 'completed', 'succeeded', 'done
 export function dispatchRequest(record, agent) {
   return {
     agent, cwd: record.workspace || os.homedir(), prompt: record.task,
-    permissions: { read: true, write: true }, maxTurns: record.max_turns,
+    permissions: { read: true, write: record.verified_owner ?? true }, maxTurns: record.max_turns,
     ...(record.max_tokens ? { maxTokens: record.max_tokens } : {}),
     ...(record.max_budget_usd ? { maxBudgetUsd: record.max_budget_usd } : {}),
   };
@@ -51,7 +51,7 @@ function start(record, { run, env, settleMs }) {
     return { result, reply: lastJson(result.stdout), ok: !result.error && result.status === 0 };
   };
   const cwd = record.workspace || os.homedir();
-  const route = harness(['route', `Fix the cause of an operator alert: ${record.title}`, '--cwd', cwd, '--json']);
+  const route = harness(['route', 'Investigate and repair the recorded operator alert', '--cwd', cwd, '--json']);
   // Metaharness ranks the harnesses it may use; the next one is tried when a run dies at its start.
   const ranked = [route.reply?.selected, ...(Array.isArray(route.reply?.candidates) ? route.reply.candidates.map((c) => c?.harness) : [])];
   const agents = [...new Set(ranked.filter((name) => typeof name === 'string' && name))].slice(0, MAX_HARNESSES);
@@ -86,11 +86,30 @@ function start(record, { run, env, settleMs }) {
  */
 export async function runResponse(recordPath, { run = spawnSync, env = process.env, notify = null, settleMs = SETTLE_MS } = {}) {
   const file = new PluginStateStore(recordPath, 'operator-alerts');
-  const record = file.read(null);
-  if (!record || record.status !== 'dispatching' || typeof record.task !== 'string') throw new Error('No pending alert response in this record');
+  const pending = file.read(null);
+  if (!pending || pending.status !== 'dispatching' || (!pending.incident && typeof pending.task !== 'string')) {
+    throw new Error('No pending alert response in this record');
+  }
+  let record = pending;
+  if (pending.incident) {
+    const scheduled = scheduledFailure(pending.incident);
+    let root = gitRoot(pending.cwd);
+    if (scheduled) {
+      const binary = env.TOTAL_RECALL_BIN || 'total-recall';
+      const script = binary.endsWith('.mjs');
+      const result = run(script ? process.execPath : binary,
+        [...(script ? [binary] : []), 'plugin', 'info', scheduled.id, '--json'],
+        { env, encoding: 'utf8', timeout: STEP_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+      const plugin = result.status === 0 && lastJson(result.stdout);
+      root = plugin?.id === scheduled.id && plugin.valid === true && plugin.linked === true
+        ? gitRoot(plugin.source?.ref) : null;
+    }
+    record = { ...pending, workspace: root || pending.workspace, verified_owner: Boolean(root),
+      task: buildTask(pending.incident, { owner: { verified: Boolean(root) }, allowVerifiedDeploys: pending.allow_verified_deploys }) };
+  }
   const started = start(record, { run, env, settleMs });
   const at = new Date().toISOString();
-  const { task, ...summary } = record;
+  const { task, incident, ...summary } = record;
   const outcome = started.error
     ? { ...summary, ...started, status: 'failed', failed_at: at }
     : { ...summary, ...started, status: 'dispatched', dispatched_at: at };

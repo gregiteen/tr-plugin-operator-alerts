@@ -1,7 +1,7 @@
 ---
 name: operator-alerts
 description: "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours."
-version: 1.1.5
+version: 1.1.6
 repo_scoped: false
 ---
 
@@ -35,4 +35,4 @@ This plugin owns: `(terminal-notifier|notify-send)\s`.
 
 ## Alert responder
 
-`total-recall alerts responder [status|enable|disable|log|set <JSON>]` controls the agent started through Metaharness for each delivered alert (one per condition per cooldown, capped per hour). `alerts send --no-respond` delivers without starting one. Alerts you send as the responding agent use `--source alert-responder`.
+`total-recall alerts responder [status|enable|disable|log|set <JSON>]` controls the Metaharness responder. Report an actual system failure with `alerts send --failure`, a stable event ID, and the owning source. Automation failures and explicit `--respond` also enter the responder. Duplicate conditions and hourly limits still apply. Use `--no-respond` for the responder's own outcome messages and use `--source alert-responder` to prevent loops. The `allow_verified_deploys` setting authorizes the responder to follow a verified owner's release procedure after its gates pass.

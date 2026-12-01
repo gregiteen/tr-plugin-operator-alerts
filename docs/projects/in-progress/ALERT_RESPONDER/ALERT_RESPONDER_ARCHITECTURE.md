@@ -1,5 +1,11 @@
 # ALERT_RESPONDER — Architecture
 
+## Failure ownership and release authority (2026-12-01)
+
+The delivery hook carries the caller's working directory into the responder. The detached runner resolves registered Git project roots through Total Recall. Scheduled incidents match the installed manifest task and its registered source checkout. A verified application root supplies context for a direct alert. A configured registered fallback supports diagnosis only. The runner records the chosen workspace and its resolution. Metaharness routes on fixed task text and receives bounded incident evidence through stdin. Its launch and watch receipts distinguish a live job, a terminal failure and an unconfirmed job.
+
+The operator's `allow_verified_deploys` setting supplies standing repair authority at a verified owner. The task requires the existing project release path, gates on the exact release revision, health verification and rollback. It directs the agent to escalate gate failures and missing authority. Metaharness continues to own dispatch and isolated commits.
+
 ## Terminal Telegram handoff (2026-12-01)
 
 Keep reply intake and handoff ownership in the existing operator-alerts poller. Its result determines the CLI exit. A terminal failure consumes its pending item once.

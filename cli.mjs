@@ -4,9 +4,9 @@ import { readResponderConfig, writeResponderConfig, readResponderLog, RESPONDER_
 const USAGE = `usage:
   total-recall alerts send --title T --message M [--channels os,email,sms,webhook,github] [--event-id ID]
                                   [--decision-question QUESTION]
-                                  [--severity info|high|critical] [--source S] [--quiet-hours 22-7] [--config file] [--dry-run] [--no-respond] [--json]
+                                  [--severity info|high|critical] [--source S] [--failure] [--quiet-hours 22-7] [--config file] [--dry-run] [--no-respond] [--json]
   total-recall alerts responder [status|enable|disable|log [--limit N]]   agent started for each delivered alert
-  total-recall alerts responder set <JSON>      workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd
+  total-recall alerts responder set <JSON>      workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd, allow_verified_deploys
   total-recall alerts test [--channels ...]     dry-run every configured channel
   total-recall alerts config                    show the merged config (secret names only)
   total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
@@ -22,6 +22,7 @@ function flags(args) {
     else if (t === '--check') a.check = true;
     else if (t === '--no-respond') a.noRespond = true;
     else if (t === '--respond') a.respond = true;
+    else if (t === '--failure') a.failure = true;
     else if (t.startsWith('--')) a[t.slice(2)] = args[++i];
     else a._.push(t);
   }
@@ -85,7 +86,8 @@ async function execute(argv = []) {
       title: a.title || 'Notification test', message: a.message || 'Dry run of every configured channel.',
       channels, eventId: a['event-id'], severity: a.severity, source: a.source,
       decision: a['decision-question'] ?? null,
-      dry: test || a.dry, quietHours: a['quiet-hours'], config, respond: !test && a.respond === true && !a.noRespond,
+      dry: test || a.dry, quietHours: a['quiet-hours'], config,
+      respond: !test && !a.noRespond && (a.respond === true || a.failure === true || a.source === 'automations'),
     });
     console.log(JSON.stringify(results, null, 2));
     // stderr keeps stdout the delivery rows that callers parse.

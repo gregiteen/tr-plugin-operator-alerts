@@ -248,7 +248,7 @@ const ADAPTERS = {
       const botId = String(r.result.from?.id);
       if (!privateTelegramId(botId) || String(r.result.chat?.id) !== chat) throw new Error('Telegram decision delivery could not be correlated');
       updateDecisions(chat, state => {
-        state.messages[r.result.message_id] = { title, message: message.slice(0, 4500), source, eventId,
+        state.messages[r.result.message_id] = { title, message: message.slice(0, 4500), source, eventId, cwd: ctx.cwd,
           severity, botId, workspace: ctx.cwd, expiresAt: Date.now() + DECISION_TTL_MS };
       });
     }
@@ -367,11 +367,11 @@ export async function sendNotification(opts) {
     try { logMarkdown(title, message, results, severity, source); }
     catch { for (const row of results.filter(item => item.accepted)) row.persistence = 'unverified'; }
   }
-  // An alert the operator already has on every channel is not offered twice. The responder
-  // never throws and its outcome stays out of the delivery rows callers check.
+  // Keep failure response active when an alert delivery channel fails. Duplicate
+  // attempts still use the responder's condition key and cooldown.
   if (respond && !decision && results.some(row => row.status !== 'duplicate')) {
     const { respondToAlert } = await import('./responder.mjs');
-    const response = await respondToAlert({ title, message, eventId, severity, source }, { dry });
+    const response = await respondToAlert({ title, message, eventId, severity, source, cwd }, { dry });
     Object.defineProperty(results, 'response', { value: response, enumerable: false });
   }
   return results;
