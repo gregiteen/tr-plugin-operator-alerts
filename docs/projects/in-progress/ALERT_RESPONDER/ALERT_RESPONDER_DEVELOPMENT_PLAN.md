@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — Development Plan
 
+## Actionable usage alerts and replies
+
+Ship and verify internal-only handling for known routine usage sources first. Verify explicit decision delivery, exact reply correlation, durable and idempotent intake, safe handoff, and a single mesh-selected receiver. Acknowledgement follows durable intake.
+
 > **Project Prefix**: `ALERT_RESPONDER`
 > **Kanban State**: 🏗️ In Progress
 > **Author**: Claude Code

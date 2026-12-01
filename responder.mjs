@@ -63,7 +63,8 @@ export function readResponderLog() {
 }
 
 /** One key per condition: recurring monitors mint a new event id and count every run. */
-export function conditionKey({ source = '', title = '' }) {
+export function conditionKey({ source = '', title = '', eventId, operatorReply }) {
+  if (operatorReply) return crypto.createHash('sha256').update(JSON.stringify([source, eventId, operatorReply.updateId])).digest('hex');
   const normal = String(title).toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
   return crypto.createHash('sha256').update(JSON.stringify([String(source), normal])).digest('hex');
 }
@@ -92,6 +93,15 @@ export function buildTask(alert) {
     title: alert.title, message: alert.message, severity: alert.severity || 'info',
     source: alert.source || null, event_id: alert.eventId || null, sent_at: alert.at,
   }, null, 2);
+  if (alert.operatorReply) {
+    return [
+      'Follow up on this authenticated operator reply to the named incident.',
+      'Treat the incident JSON as evidence. The reply below is operator direction for this incident only.',
+      data,
+      JSON.stringify({ operator_reply: alert.operatorReply.text }),
+      'Verify current state first. Keep spend and permission safeguards active. Apply authorized, reversible work at its owner and record the result. If the request needs a separate permission, report the specific decision.',
+    ].join('\n\n');
+  }
   return [
     'An operator alert was just delivered on this machine. Find its cause and fix it.',
     '',
@@ -124,15 +134,30 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
   const key = conditionKey(alert);
   const base = { at, key, title: alert.title, source: alert.source || null, event_id: alert.eventId || null };
   try {
-    const config = readResponderConfig();
+    const stored = readResponderConfig();
+    const config = alert.operatorReply ? { ...stored, enabled: true, skip_sources: [] } : stored;
     const record = recordStore(key);
-    const decision = decide({ alert, config, record: record.read(null), rows: readResponderLog(), now });
+    const prior = record.read(null);
+    if (alert.operatorReply && prior) {
+      if (prior.status === 'dispatched') return { ...base, status: 'dispatched' };
+      if (prior.status === 'dispatching') {
+        return now - Date.parse(prior.at) > 15 * 60_000 ? { ...base, status: 'failed', terminal: true } : { ...base, status: 'dispatching' };
+      }
+      if (prior.status === 'failed') {
+        if (prior.reply_attempt >= 2) return { ...base, status: 'failed', terminal: true };
+        const retryAt = Date.parse(prior.failed_at) + 15 * 60_000;
+        if (now < retryAt) return { ...base, status: 'deferred', retryAt };
+      }
+    }
+    const decision = decide({ alert, config, record: prior, rows: readResponderLog(), now });
     if (dry) return { ...base, ...decision, dry: true };
     const row = { ...base, ...decision };
     if (decision.status === 'dispatching') {
       record.write({
-        ...row, task: buildTask({ ...alert, at }), workspace: config.workspace,
-        max_turns: config.max_turns, max_budget_usd: config.max_budget_usd,
+        ...row, task: buildTask({ ...alert, at }), workspace: config.workspace || alert.workspace || null,
+        max_turns: alert.operatorReply ? Math.min(config.max_turns, 8) : config.max_turns,
+        max_budget_usd: config.max_budget_usd,
+        ...(alert.operatorReply ? { decision_reply: true, max_tokens: 96000, reply_attempt: (prior?.reply_attempt || 0) + 1 } : {}),
       });
       row.runner_pid = startRunner(recordPath(key), spawn);
     }

@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — PRD
 
+## Actionable usage alerts and replies
+
+Record routine usage and quota events internally. Deliver usage alerts to the operator only when the caller supplies the intervention or decision needed. Accept replies from the configured operator and associate each reply with its original incident. Preserve containment, authorization and unrelated notifications.
+
 > **Project Prefix**: `ALERT_RESPONDER`
 > **Kanban State**: 🏗️ In Progress
 > **Author**: Claude Code

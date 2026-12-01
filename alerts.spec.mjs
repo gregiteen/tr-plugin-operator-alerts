@@ -27,6 +27,42 @@ const config = {
 async function core() { return import('./notify-core.mjs'); }
 
 describe('operator-alerts core', () => {
+  it('records routine usage signals once without calling either configured channel', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch');
+    const { sendNotification, readNotificationLedger } = await core();
+    const opts = { title: 'Ecosystem Spend/Velocity Alert (1)', message: 'Trip recorded', source: 'ai-models',
+      eventId: 'meta-harness-runaway-fixture', severity: 'critical', config: { os: {}, telegram: {} } };
+    for (let i = 0; i < 2; i++) {
+      expect(await sendNotification(opts)).toMatchObject([{ channel: 'internal', status: 'suppressed', reason: 'no-operator-decision' }]);
+    }
+    expect(readNotificationLedger()).toHaveLength(1);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('routes only the private operator reply to the exact decision message and ignores replays', async () => {
+    const config = { telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345' } };
+    const update = (id, from, parent, bot = 11111) => ({ update_id: id, message: {
+      chat: { id: 12345, type: 'private' }, from: { id: from, is_bot: false }, text: 'Retry only the current work.',
+      reply_to_message: { message_id: parent, from: { id: bot, is_bot: true } },
+    } });
+    const updates = [update(1, 99999, 123), update(2, 12345, 124), update(3, 12345, 123, 22222), update(4, 12345, 123)];
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => new Response(JSON.stringify({
+      ok: true, result: url.endsWith('/sendMessage') ? { message_id: 123, from: { id: 11111 }, chat: { id: 12345 } } : updates,
+    })));
+    const { sendNotification, pollTelegramReplies } = await core();
+    const results = await sendNotification({ title: 'Ecosystem Spend/Velocity Alert (1)', message: 'Job held', source: 'ai-models',
+      eventId: 'review-fixture', decision: 'May the held work continue?', config });
+    expect(results[0]).toMatchObject({ status: 'accepted', provider_id: 123 });
+    expect(results.response).toBeUndefined();
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({ reply_markup: { force_reply: true } });
+    const respond = vi.fn(async () => ({ status: 'dispatched' }));
+    expect(await pollTelegramReplies({ config, respond })).toMatchObject({ status: 'routed', received: 1 });
+    expect(respond).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'review-fixture', source: 'ai-models',
+      operatorReply: { updateId: 4, text: 'Retry only the current work.' } }));
+    expect(await pollTelegramReplies({ config, respond })).toMatchObject({ status: 'idle', received: 0 });
+    expect(respond).toHaveBeenCalledTimes(1);
+  });
+
   it('defaults to all configured channels when channels is omitted', async () => {
     const { sendNotification } = await core();
     const multi = {
@@ -147,9 +183,9 @@ describe('operator-alerts manifest', () => {
     const cli = await import('./cli.mjs');
     expect(m.id).toBe('operator-alerts');
     expect(typeof cli.run).toBe('function');
-    expect(m.cli.subcommands.map((s) => s.name)).toEqual(['send', 'test', 'config', 'log', 'responder', 'status']);
+    expect(m.cli.subcommands.map((s) => s.name)).toEqual(['send', 'test', 'config', 'log', 'responder', 'status', 'telegram-replies']);
     expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log']);
-    expect(m.cli.subcommands.at(-1)).toMatchObject({ name: 'status', effect: 'read', output: 'json' });
+    expect(m.cli.subcommands.find((s) => s.name === 'status')).toMatchObject({ effect: 'read', output: 'json' });
     expect(m.ui.home).toBe('home');
     expect(m.ui.elements).toEqual([expect.objectContaining({ id: 'home', kind: 'panel', module: 'ui/home.js' })]);
   });

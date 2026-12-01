@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — Audit
 
+## Actionable usage alerts and replies
+
+The live alert adapter sends Telegram and desktop notifications for MetaHarness velocity events and AI Models spend findings. Both already have monitoring or containment owners. Telegram delivery retains a provider message ID, but the installed plugin has no reply intake or owner routing.
+
 > **Project Prefix**: `ALERT_RESPONDER`
 > **Kanban State**: 🏗️ In Progress
 > **Author**: Claude Code

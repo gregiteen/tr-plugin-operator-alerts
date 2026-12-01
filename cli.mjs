@@ -1,8 +1,9 @@
-import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel, notificationStatus } from './notify-core.mjs';
+import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel, notificationStatus, pollTelegramReplies } from './notify-core.mjs';
 import { readResponderConfig, writeResponderConfig, readResponderLog, RESPONDER_SOURCE } from './responder.mjs';
 
 const USAGE = `usage:
   total-recall alerts send --title T --message M [--channels os,email,sms,webhook,github] [--event-id ID]
+                                  [--decision-question QUESTION]
                                   [--severity info|high|critical] [--source S] [--quiet-hours 22-7] [--config file] [--dry-run] [--no-respond] [--json]
   total-recall alerts responder [status|enable|disable|log [--limit N]]   agent started for each delivered alert
   total-recall alerts responder set <JSON>      workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd
@@ -20,6 +21,7 @@ function flags(args) {
     else if (t === '--json') a.json = true;
     else if (t === '--check') a.check = true;
     else if (t === '--no-respond') a.noRespond = true;
+    else if (t === '--respond') a.respond = true;
     else if (t.startsWith('--')) a[t.slice(2)] = args[++i];
     else a._.push(t);
   }
@@ -37,6 +39,11 @@ async function execute(argv = []) {
   if (sub === 'status') {
     if (args.slice(1).some(arg => arg !== '--check' && arg !== '--json')) throw new Error('Unexpected status arguments');
     console.log(JSON.stringify(await notificationStatus(loadConfig(), { check: a.check })));
+    return;
+  }
+  if (sub === 'telegram-replies') {
+    if (args.slice(1).some(arg => arg !== '--json')) throw new Error('Unexpected Telegram reply arguments');
+    console.log(JSON.stringify(await pollTelegramReplies()));
     return;
   }
   if (sub === 'responder') {
@@ -75,7 +82,8 @@ async function execute(argv = []) {
     const results = await sendNotification({
       title: a.title || 'Notification test', message: a.message || 'Dry run of every configured channel.',
       channels, eventId: a['event-id'], severity: a.severity, source: a.source,
-      dry: test || a.dry, quietHours: a['quiet-hours'], config, respond: !test && !a.noRespond,
+      decision: a['decision-question'] ?? null,
+      dry: test || a.dry, quietHours: a['quiet-hours'], config, respond: !test && a.respond === true && !a.noRespond,
     });
     console.log(JSON.stringify(results, null, 2));
     // stderr keeps stdout the delivery rows that callers parse.

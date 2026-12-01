@@ -20,6 +20,7 @@ export function dispatchRequest(record, agent) {
   return {
     agent, cwd: record.workspace || os.homedir(), prompt: record.task,
     permissions: { read: true, write: true }, maxTurns: record.max_turns,
+    ...(record.max_tokens ? { maxTokens: record.max_tokens } : {}),
     ...(record.max_budget_usd ? { maxBudgetUsd: record.max_budget_usd } : {}),
   };
 }
@@ -95,7 +96,7 @@ export async function runResponse(recordPath, { run = spawnSync, env = process.e
     : { ...summary, ...started, status: 'dispatched', dispatched_at: at };
   file.write({ ...outcome, task });
   new PluginStateStore(path.join(path.dirname(path.dirname(recordPath)), 'responder.jsonl'), 'operator-alerts').append(outcome);
-  if (started.error) {
+  if (started.error && !record.decision_reply) {
     const send = notify || (await import('./notify-core.mjs')).sendNotification;
     await send({
       title: `No agent started for: ${record.title}`.slice(0, 120),

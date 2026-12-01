@@ -1,5 +1,13 @@
 # ALERT_RESPONDER — Project Tracker
 
+## Actionable usage alerts and replies
+
+2026-11-30 confirmed the operator wants intervention-only usage notifications and replies routed to the incident owner. Source and installed verification are in progress.
+
+The 1.1.4 owner suite passed 31 tests and the manifest gate passed five checks. The installed Mac mini classified a critical usage dry run as internal. A decision dry run resolved Telegram without sending or starting a responder. Its selected-node reply task completed an idle slot at 20:55:45 UTC. Fixtures verify that replies from the configured private operator are matched to the exact bot message, preserved and routed once. No live test alert was sent.
+
+Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac mini hash `90cee3d920e13f91dd356519d071f3430be7e6565ae2ba129d06f4216cf3be63` and both suppressed a routine ecosystem usage dry run. The active Telegram reply receiver remains on the Mac mini.
+
 > **Project Prefix**: `ALERT_RESPONDER`
 > **Kanban State**: 🏗️ In Progress
 > **Author**: Claude Code
