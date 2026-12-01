@@ -43,7 +43,9 @@ async function execute(argv = []) {
   }
   if (sub === 'telegram-replies') {
     if (args.slice(1).some(arg => arg !== '--json')) throw new Error('Unexpected Telegram reply arguments');
-    console.log(JSON.stringify(await pollTelegramReplies()));
+    const result = await pollTelegramReplies();
+    console.log(JSON.stringify(result));
+    if (!result.ok) process.exitCode = 1;
     return;
   }
   if (sub === 'responder') {

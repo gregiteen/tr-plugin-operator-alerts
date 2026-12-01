@@ -147,7 +147,7 @@ export async function pollTelegramReplies({ config = loadConfig(), now = Date.no
   const handoff = await respond(incident);
   if (handoff.status === 'dispatched' || handoff.terminal) {
     updateDecisions(chat, state => { delete state.pending[id]; });
-    return { ok: true, status: handoff.terminal ? 'failed' : 'routed', received };
+    return { ok: !handoff.terminal, status: handoff.terminal ? 'failed' : 'routed', received };
   }
   updateDecisions(chat, state => {
     if (state.pending[id]) state.pending[id].retryAt = handoff.retryAt || now + 60_000;

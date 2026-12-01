@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — Audit
 
+## Terminal Telegram handoff (2026-12-01)
+
+ALERT-REPLY-01. In the terminal reply handoff branch, the poller returns status `failed` with `ok: true`. The CLI writes that object and returns exit 0. This is a separate false-success path from the observed Automations timeout.
+
 ## Actionable usage alerts and replies
 
 The live alert adapter sends Telegram and desktop notifications for MetaHarness velocity events and AI Models spend findings. Both already have monitoring or containment owners. Telegram delivery retains a provider message ID, but the installed plugin has no reply intake or owner routing.

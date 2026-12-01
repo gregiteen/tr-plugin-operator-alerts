@@ -39,7 +39,10 @@ describe('operator-alerts core', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it('routes only the private operator reply to the exact decision message and ignores replays', async () => {
+  it.each([
+    [{ status: 'dispatched' }, { ok: true, status: 'routed' }],
+    [{ status: 'failed', terminal: true }, { ok: false, status: 'failed' }],
+  ])('accepts only an authenticated reply to the exact decision and ignores replays (%j)', async (handoff, outcome) => {
     const config = { telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345' } };
     const update = (id, from, parent, bot = 11111) => ({ update_id: id, message: {
       chat: { id: 12345, type: 'private' }, from: { id: from, is_bot: false }, text: 'Retry only the current work.',
@@ -55,12 +58,28 @@ describe('operator-alerts core', () => {
     expect(results[0]).toMatchObject({ status: 'accepted', provider_id: 123 });
     expect(results.response).toBeUndefined();
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({ reply_markup: { force_reply: true } });
-    const respond = vi.fn(async () => ({ status: 'dispatched' }));
-    expect(await pollTelegramReplies({ config, respond })).toMatchObject({ status: 'routed', received: 1 });
+    const respond = vi.fn(async () => handoff);
+    expect(await pollTelegramReplies({ config, respond })).toMatchObject({ ...outcome, received: 1 });
     expect(respond).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'review-fixture', source: 'ai-models',
       operatorReply: { updateId: 4, text: 'Retry only the current work.' } }));
     expect(await pollTelegramReplies({ config, respond })).toMatchObject({ status: 'idle', received: 0 });
     expect(respond).toHaveBeenCalledTimes(1);
+  });
+
+  it('exits nonzero when the Telegram poller reports terminal failure', async () => {
+    const state = { ok: false, status: 'failed', received: 1 };
+    const previousExit = process.exitCode;
+    vi.doMock('./notify-core.mjs', async load => ({ ...await load(), pollTelegramReplies: async () => state }));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const { run } = await import('./cli.mjs');
+      await run(['node', 'total-recall', 'alerts', 'telegram-replies', '--json']);
+      expect(process.exitCode).toBe(1);
+      expect(JSON.parse(log.mock.calls.at(-1)[0])).toEqual(state);
+    } finally {
+      process.exitCode = previousExit;
+      vi.doUnmock('./notify-core.mjs');
+    }
   });
 
   it('defaults to all configured channels when channels is omitted', async () => {

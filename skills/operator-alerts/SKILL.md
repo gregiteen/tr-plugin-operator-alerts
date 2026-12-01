@@ -1,7 +1,7 @@
 ---
 name: operator-alerts
 description: "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours."
-version: 1.1.4
+version: 1.1.5
 repo_scoped: false
 ---
 
@@ -26,6 +26,8 @@ total-recall alerts telegram-replies  # Collect replies on the selected node
 ```
 
 Usage signals are recorded internally. Send a decision alert with `--decision-question`, a stable `--event-id` and an owning `--source` only when you can name what the operator must decide. The operator can reply to that alert in its private Telegram chat.
+
+`telegram-replies --json` exits 1 on a terminal handoff failure. An idle poll exits 0.
 
 ## Owned Raw Commands
 

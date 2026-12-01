@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — Development Plan
 
+## Terminal Telegram handoff (2026-12-01)
+
+Test authenticated success, terminal failure, replay protection and the CLI exit. Run the owner gates before deploying the plugin release.
+
 ## Actionable usage alerts and replies
 
 Ship and verify internal-only handling for known routine usage sources first. Verify explicit decision delivery, exact reply correlation, durable and idempotent intake, safe handoff, and a single mesh-selected receiver. Acknowledgement follows durable intake.

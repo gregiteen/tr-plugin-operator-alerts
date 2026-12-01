@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — Architecture
 
+## Terminal Telegram handoff (2026-12-01)
+
+Keep reply intake and handoff ownership in the existing operator-alerts poller. Its result determines the CLI exit. A terminal failure consumes its pending item once.
+
 ## Actionable usage alerts and replies
 
 Operator Alerts owns delivery classification and Telegram authentication. Existing usage producers keep their safety controls and receipts. A decision alert includes an explicit question and stable incident ID. Telegram replies must come from the configured private recipient and refer to the exact delivered message. Record verified replies before routing them through the existing responder.
