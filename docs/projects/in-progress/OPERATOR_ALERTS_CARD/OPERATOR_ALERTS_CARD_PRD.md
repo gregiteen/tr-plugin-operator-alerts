@@ -60,3 +60,7 @@ The Dispatch Watch Home shows configured route names and recent safe receipt sta
 ## 2026-11-08 workflow catalog review
 
 Expose independent receipt outcome and channel-readiness views using redacted status. Keep raw logs and real dispatch under their existing boundaries.
+
+## DOCS-QS-01 — Quick-start acceptance
+
+Link the owner explanation to a repeatable first workflow and a useful next workflow. Describe prerequisites, output, and the boundary between local reads, writes, and provider use. The evidence must say which behavior was actually exercised. See [Quick start and screenshot](../../../QUICKSTART.md#local-verification).

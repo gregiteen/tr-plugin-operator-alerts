@@ -61,6 +61,17 @@ See [current audit](OPERATOR_ALERTS_CARD_AUDIT.md#2026-11-05-capability-audit) a
 - [x] OA-H01 Add the redacted read-only status and explicit dry-run result. Retain full terminal output and remove it from the browser operation set.
 - [x] OA-H02 Replace the card with the bespoke Home, root design and semantic SSSS blocks for every declared operation. Verify package, installed read-only CLI and creator checks.
 
+## ✅ Phase 6: Quick-start walkthrough
+
+Goal: document the local workflow and capture evidence for the supported path.
+
+- [x] DOCS-QS-01. Add an owner guide with command syntax, safe first run, expected result, and effect boundaries. [Quick start and screenshot](../../../QUICKSTART.md#local-verification).
+- [x] Capture actual CLI or owner-fixture output and link it from the guide. [captured output](../../../evidence/quickstart-cli.png).
+
+### Verification log
+
+- 2026-11-21 — `node node_modules/vitest/vitest.mjs run alerts.spec.mjs`. Fifteen dry-run and dispatch tests passed with fake Auth and fetch adapters (exit 0).
+
 ## Action Log
 
 | Timestamp | Actor | Action | Outcome | Evidence |
@@ -79,3 +90,7 @@ See [current audit](OPERATOR_ALERTS_CARD_AUDIT.md#2026-11-05-capability-audit) a
 
 - 2026-11-08T23:19Z, Codex. Six blocks cover all five declared operations with zero diagnostics. Mac mini suite passed 17/17. Authenticated `status --json` returned 12 redacted receipts and two channels. `status --check --json` produced two dry-run results. The browser correctly refused the raw log command.
 - Open acceptance. Real external delivery requires separately authorized destinations and observed receipts.
+
+| Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-11-21T07:54:30Z | Codex | DOCS-QS-01 owner README, guide, local command, and linked capture | Fifteen dry-run and dispatch tests passed with fake Auth and fetch adapters (exit 0). | [Quick start and screenshot](../../../QUICKSTART.md#local-verification) · [captured output](../../../evidence/quickstart-cli.png) |

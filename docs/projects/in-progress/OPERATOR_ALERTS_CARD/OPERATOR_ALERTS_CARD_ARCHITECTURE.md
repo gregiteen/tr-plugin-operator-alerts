@@ -49,3 +49,7 @@ The root `DESIGN.md` defines the Dispatch Watch palette and component roles. Fou
 ## 2026-11-08 workflow catalog review
 
 Use the existing status receipts and channel checks. Render only safe outcomes, timestamps, and channel labels.
+
+## DOCS-QS-01 — Workflow evidence boundary
+
+The owner README links to authored documentation under `docs/`. The quick start describes local execution separately from configured runtime behavior. The owner dry-run and dispatch test uses fake Auth and delivery adapters. No real recipient or notification channel was contacted. The capture is stored once and linked from the [Quick start and screenshot](../../../QUICKSTART.md#local-verification).

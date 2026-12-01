@@ -120,3 +120,11 @@ The Home can distinguish configured routes, local dry-run results and recorded d
 ## 2026-11-08 workflow catalog review
 
 Global Brain status returned 12 redacted receipt rows. The host correctly refused the raw log operation in the browser. A receipt is not proof of final device delivery.
+
+## DOCS-QS-01 — Local quick-start evidence (2026-11-21)
+
+The owner README is the explanation entry point. Its generated or previously modified pages are outside this documentation pass. The installed `total-recall alerts --help` command succeeded. Focused baseline using `node node_modules/vitest/vitest.mjs run alerts.spec.mjs`. Fifteen dry-run and dispatch tests passed with fake Auth and fetch adapters (exit 0).
+
+The owner dry-run and dispatch test uses fake Auth and delivery adapters. No real recipient or notification channel was contacted.
+
+Disposition: preserve the observed boundary and publish it alongside the runnable quick start. See [Quick start and screenshot](../../../QUICKSTART.md#local-verification) and [captured output](../../../evidence/quickstart-cli.png).

@@ -45,3 +45,9 @@ This sequence governs final acceptance for both capability and card work. See th
 ## 2026-11-08 workflow catalog review
 
 Author focused owner SSSS documents using the declared operation IDs and existing output. Validate the installed catalog and owner tests. Record local evidence separately from provider configuration and external delivery.
+
+## DOCS-QS-01 — Quick-start verification plan
+
+1. Read the manifest, command help, and owner implementation.
+2. Run the selected local CLI or isolated fixture and record its output and exit status.
+3. Link the quick start and one shared capture, then verify all added relative links and whitespace. The [Quick start and screenshot](../../../QUICKSTART.md#local-verification) carries the outcome.
