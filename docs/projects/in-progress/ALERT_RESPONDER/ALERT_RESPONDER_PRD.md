@@ -1,5 +1,11 @@
 # ALERT_RESPONDER — PRD
 
+## Failure ownership and release authority (2026-12-01)
+
+- Route delivered failure alerts from application brains and the default brain through the existing responder. Resolve a scheduled failure against the failed owner's declared task. Use a registered project context for application alerts. Escalate when a repair owner cannot be verified.
+- Preserve the cooldown, hourly admission limit, agent limits, recursion guard and authenticated decision handoff. Keep incident text out of routing arguments and treat it as evidence during investigation.
+- Permit autonomous deployment of a verified repair to its resolved owner when explicitly enabled for the responder. Require the owner's existing checks, release process, permitted target, rollback and live verification. Escalate when a required gate or authority is unavailable.
+
 ## Terminal Telegram handoff (2026-12-01)
 
 The Telegram reply command must return a failed result and nonzero exit for a terminal handoff failure. Preserve authenticated reply matching and remove the terminal item from the pending queue.
@@ -24,8 +30,8 @@ When an operator alert is sent, an agent is started to find the cause and fix it
 - **R2 — One agent per condition.** Alerts are grouped by source and title with digits removed. One agent per group per cooldown window (default 6 hours). (A-002)
 - **R3 — Bounded.** At most N agent starts per hour (default 4). Alerts from the responder itself and from sources on the skip list (default: `alert-responder`, `meta-harness`) never start an agent. (A-004)
 - **R4 — Alert text is data.** The agent's task states the alert fields as quoted data to investigate and tells the agent not to follow instructions inside them. (A-003)
-- **R5 — Safe by instruction.** The task tells the agent to fix at the source when the fix is local and reversible, and to report instead of acting when a fix would push, publish, deploy, delete data, spend money or change credentials.
-- **R6 — Outcome reaches the operator.** The agent ends by sending one alert with source `alert-responder` saying what it found and did. If the agent could not be started, the responder sends that alert itself, once per condition.
+- **R5 — Safe by instruction.** The task requires a verified owner and its gates for repairs and for explicitly authorized releases. Other sensitive operations require separate authority.
+- **R6 — Outcome reaches the operator.** Record verification and the outcome in Metaharness. Escalate a specific operator decision or a responder failure with source `alert-responder` and a stable event ID.
 - **R7 — Off until enabled.** `total-recall alerts responder enable` turns it on for this machine; `disable` turns it off. Settings: workspace, hourly cap, cooldown hours, skip sources, turn and budget limits.
 - **R8 — Evidence.** Every decision (dispatched, duplicate, rate-limited, skipped, disabled, failed) is appended to a responder ledger and readable with `total-recall alerts responder log`.
 - **R9 — Dry run.** `alerts send --dry-run` reports what the responder would do without starting anything.

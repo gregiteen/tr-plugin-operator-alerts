@@ -1,5 +1,13 @@
 # ALERT_RESPONDER — Audit
 
+## Failure ownership and release authority (2026-12-01)
+
+- AR-01. Automations invokes `alerts send` from the scheduling brain with `source=automations`, a stable `plugin-task-` incident ID and the declared task in the title. The 1.1.5 CLI requires `--respond`, which the scheduler does not pass. The installed send dry run reproduced the missing response decision.
+- AR-02. The delivery hook discards the calling project and the runner uses the configured workspace first. The active Mac mini responder is enabled with the shared checkout parent as its workspace. The historical job `mwv86jef-40f66512` ended without a verified repair. The brain registry and plugin inventory can identify a registered owner and match a scheduler incident to its manifest task.
+- AR-03. The task prohibits all releases, even with standing operator authority. Metaharness keeps local write-enabled dispatch changes on an isolated branch. This does not establish release eligibility for that branch. The owner must supply a release path, gates and target. The generic Deploy status in this checkout has no execution binding.
+- AR-04. The runner includes the raw title in Metaharness route arguments and treats an unknown watch state as a successful dispatch. Metaharness can report `finished`, `failed`, `cancelled` or live progress. An unobserved job may still be running, so the runner must avoid an automatic second launch.
+- Mac mini baseline at `e69766c`: the full Code Quality run passed plugin compliance and `npm run test`. The installed alert configuration and jobs were read without sending a notification.
+
 ## Terminal Telegram handoff (2026-12-01)
 
 ALERT-REPLY-01. In the terminal reply handoff branch, the poller returns status `failed` with `ok: true`. The CLI writes that object and returns exit 0. This is a separate false-success path from the observed Automations timeout.

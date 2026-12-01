@@ -1,5 +1,12 @@
 # ALERT_RESPONDER — Development Plan
 
+## Failure ownership and release authority (2026-12-01)
+
+1. Restore CLI handoff for ordinary sends while preserving usage and decision handling. Carry the alert origin into the responder and scope deduplication by project.
+2. Verify app and scheduled plugin owners from Total Recall. Keep alerts about a guarded owner out of dispatch and log unresolved ownership.
+3. Bound dispatch evidence, carry the operator's gated release policy, and handle missing or failed Metaharness observations without duplicate launches.
+4. Test the send, ownership, admission, deployment policy and escalation paths on the Mac mini. Run the full owner gates and read the installed status and real route output. Use dry calls and isolated fixtures for incident verification. Leave release and commit to the enclosing harness for this checkout.
+
 ## Terminal Telegram handoff (2026-12-01)
 
 Test authenticated success, terminal failure, replay protection and the CLI exit. Run the owner gates before deploying the plugin release.
