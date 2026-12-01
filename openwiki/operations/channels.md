@@ -7,6 +7,9 @@ sources:
   - id: openwiki-source-d96a646af58ee94a8d28d637
     resource: repo://notify-core.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-09T22:07:13.679Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-17T10:21:55.004Z
 ---
 
 # Channel Operations

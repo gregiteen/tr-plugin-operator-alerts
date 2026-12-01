@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9e168e5fcc104e1d076e48f70c8b52734f416b6e53afa6da4bd4cfcfc828e5ca",
+  "pageVersion": "sha256:b7fc0b8183c5d58eb3fb66e52f265365300ce77e976c54586c0eed1c673b7bea",
   "claims": [
     {
       "id": "claim_02b491af23f24df790b34bd39b3aeafa",
@@ -17,8 +17,8 @@
       "statement": "Channel adapters (e.g., `email`, `sms`, `slack`) are dynamically selected and executed based on the `channels` parameter provided in the notification request.",
       "evidence": [
         {
-          "resource": "repo://notify-core.mjs#L168-L281",
-          "version": "repo-lines-v1:sha256:e92bae0d60185cbfc908a59b0f06194059bb85d784bb5166674cf22ec0754f74:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhYjlmNWVlMjc3ZDc2Y2NkYTQ2MjJlZGQwYTNiODhlNWQyZGNiZThlMTU3ZGI5NTNlYjkwOTE3YTQ4NjRjYWQwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1MzY2MWMyYzEzNjk2ZDJlNTlmMTg5YmVlMTAzMDkyOWY4NzdiNjUyNjRhYjI0NmU1YTNhODM1ZTkzYWVlZGExIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://notify-core.mjs#L86-L166",
+          "version": "repo-lines-v1:sha256:6091dcc25a743f51c6ffe41ba19d782638f39eee1a9daada39aa7a04117228fa:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YWJkMjE1Y2E2YmViNjRhZWJjMDRkYmY4M2YxNzA1NzEyNDk0ZjFiMzUwYzRmOTMzOTI1YzA4YWEyZTQ4NDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkNWNkMmZiNGYzZGY4ODQ1MTUyNTViMzk1MjNmMmY4YjU0NzJiZWVhOWY1NjZmZmNhMjA0ZGI4MDI1NjEwNDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxMDAzYjQ1NDg1ZDBhNzQ0N2VlOWVjMmMyMThkYmJjNGE1Yzk4ZGMxNDgwMmU0MmI2NmEzMjRlMmRhYTUyNjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmZTEyNzBjMmMwYTE1OWMzM2YzM2RmZjE3ZjI2NWU5YTEwZTEyMTExMzI0MzJiMWFkNjU0OGZjMmRiNTU2ZGIifQ"
         }
       ]
     },
@@ -65,6 +65,6 @@
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-11-12T21:01:26.550Z"
+    "at": "2026-11-17T10:21:55.004Z"
   }
 }

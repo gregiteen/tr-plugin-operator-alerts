@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:dd76237b5094c5e8596fd9f42445d37106de7c17d2fb0436842a91ef2e53f984",
+  "pageVersion": "sha256:7624aeeebdcc22dbd116e39c18ff8505ff85a4530bf54e0461965e28dc2b0622",
   "claims": [
     {
       "id": "claim_925f6771e282467ca94cb428d517ed18",
-      "statement": "The dispatch workflow involves four main steps: request initiation, configuration loading, channel execution, and audit logging.",
+      "statement": "The dispatch workflow proceeds through four stages: request initiation in the CLI, configuration layering (native settings, project `.agent/notify.json`, explicit `--config`), per-channel execution in `notify-core.mjs`, and audit persistence into the SSSS-backed ledger and notification history.",
       "evidence": [
         {
           "resource": "repo://cli.mjs",
-          "version": "repo-file-v1:sha256:60724de9d7e5bd85b74b2a03d1450bc6f3fdf0e71e2e8405cae7ddc15d329f33"
+          "version": "repo-file-v1:sha256:ee5cad58bca7310688df36954d497f95ce75b85dae8ad015e9177c1ba6ddda5f"
         },
         {
           "resource": "repo://notify-core.mjs",
-          "version": "repo-file-v1:sha256:47f9256318da647ab138d149ee3d38fc7d7f5110ac1dd2b0f2cf27cfd61a7192"
+          "version": "repo-file-v1:sha256:33828726ebd181b970548ed5d6ceff6e8afb62a177de8dbec5922513cef76103"
         }
       ]
     },
@@ -28,31 +28,31 @@
     },
     {
       "id": "claim_7ad6cb2c18eb411d80e49aab33579da7",
-      "statement": "Channel execution includes validation, idempotency checks, quiet hours suppression, reservation, dispatch, and verification.",
+      "statement": "Channel execution in `sendNotification` performs, per channel: adapter availability check, quiet-hours suppression (except `os`), ledger-based duplicate detection, event-id reservation, adapter dispatch, and provider-acceptance verification.",
       "evidence": [
         {
-          "resource": "repo://notify-core.mjs#L165-L235",
-          "version": "repo-lines-v1:sha256:d739d162b689c2309d8ec8447e5294221891279c9dba7a44c6f52ca2bc47d646:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczZTJlZDk2MWZlY2Y3ZGRkMjA1Y2NkZjllNGFhYWVlZWEwYjI5MDFmODA0NWY0Y2Q3NDNmNjJmMmZlNjk2ZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkYjczNzRjY2FmYjM5N2EwZGQ0MGY2M2VkMjk1ZWY0ODNmNjUzMzg5YzY2NjE1ZjkxNDM5NWZmYTJiYjUyNTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3YjZkYzVkYjhkZmY1ODU1MWRmNjc2ZDFiMzFiOWRlZmUwNzkzZmM1YmIzOTdhMDY5ODA1NTZmMDk3NjExZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkNzMzYjZkYzIyZTU4MWNmMjkxMTdiZGE0Yjk0OTkwOTllMjhiZWQzZjJkMzE2MzEzMTA2YmVlMzE1ZjExN2YifQ"
+          "resource": "repo://notify-core.mjs#L228-L305",
+          "version": "repo-lines-v1:sha256:d8cd2d370c7f98bc4f662b490ac80e4b07617f66896de95fd63f423c5f35c52c:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlYTc3ZGQyNTYxNzNlYzJkOGQ2YTk5NmIyOGE1M2FmNzIwMDBlZWRiYzdkZmIzNzc0MWYwOWEzZjVjNDVjZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MWQ0NmFmNmYzODkwMWE5Y2FmMGY1MDI5MGYwODVhNjNlYmZhNTM1OTY2OTdmZjA0NWRjOWI3ZDZkMWMyNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNmMTcwOWZkY2NkMjlkMDY4NDk2ZGZiMzk2Yjc2NzMzMWFhMmVhMDBlYmVjNDg3NjFlZjQ3MmViODA2NmZjNzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4Y2I1YTQxOWRkNTUyZDFjMmZkYWY4NjFlYjhmYTI3M2Y2ZDE4Mjc3NWJhNjMyZTY5NzAwZTQ4NTg5ZTQ3ZjkifQ"
         }
       ]
     },
     {
       "id": "claim_8db1559c73ab4007bca6a775f4ea23dd",
-      "statement": "The system supports idempotency via `eventId` reservations to prevent duplicate alerts.",
+      "statement": "Idempotency is implemented with two layers: a ledger lookup that marks an `eventId` already accepted for a channel as `duplicate`, and a per-channel reservation record keyed by a SHA-256 hash of `[eventId, channel]` that returns `duplicate`, `pending`, or a writable reservation used to record `accepted`/`unknown`/`retryable` outcomes.",
       "evidence": [
         {
-          "resource": "repo://notify-core.mjs#L148-L164",
-          "version": "repo-lines-v1:sha256:ab8ba4238411be37b0467cb86a6292ecc17c0c974d97524278a0f92972e69d6c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4MGYyOWY2NTk2YTU2YTI2ZWRjNmQxY2VjNGY5YzdhZjFiNTJiYTQ2MWI0NjdiNTAyODA0ZjMxMDRhOTZkMGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5ZGJiZmJhYjcyYjdkODM1ZGJlYTk3ZTA1ZTVlY2ZlNTczMWM1M2QxZThiMzQzMmNiOTM0YTdlYzhlMTFkMDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzNjYxYzJjMTM2OTZkMmU1OWYxODliZWUxMDMwOTI5Zjg3N2I2NTI2NGFiMjQ2ZTVhM2E4MzVlOTNhZWVkYTEifQ"
+          "resource": "repo://notify-core.mjs#L212-L236",
+          "version": "repo-lines-v1:sha256:6a7ab0f920bf2798c754923301c9bc5694fca504bfa5dbc1911a889c5e30acb9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5ODA2Zjk4MmIxYTZmNjNiMzdiZDE5YTc0N2Q3MmYwNDI3YzMyNWIyNjJkY2NmMTg0ZmMwOTYxMmQyNzVkZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiZDBkNThhYzU3YjA5NDE4NDE1ZGNlMzAxYjgyYjAzNTdjYjg5MmFlMjM0ODExNGU1MzFiN2FlNzFlMGNhYjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiNDI0MzY5MzViYzA3N2YxMmQzY2NkNGUzZWRkZmE3ZDUyODExZTE2YjNlYjc1Y2ZlNThjYjNhMDUxZjA0MmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4MGRkMWVlMGFhMTdiNWYyZGVhM2RjNjI3NjFiZGVmYTlmN2U2YTgzZjUyZTkxN2JiNDM1ZDQ3ZTkwMjgwNDkifQ"
         },
         {
-          "resource": "repo://notify-core.mjs#L236-L280",
-          "version": "repo-lines-v1:sha256:d3e50b8c0a2393ffd2c0719118138bd8e63fcb183441bdb779c5bbd5cdfd1650:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3NTkwM2VlYWQ2NDBmYmRiZWQwZjhkZGJhYTZkOGVjY2ZkYzk0YjA3YzRlZTYwOGJjNjU4YTgxMDA0ZjkzZTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjZjdlMTYyOWVhMmJlNWNkN2NhOTYyMzY2OWQwNDQ4NDliZmYxNzQ5MGUxNGQ4MTMzZTQxZmViMGUwZDM3NWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlMmY2MDUyMDk3NWEyNWQ5YjljNWIxNjZkNTY0YzFhYTRhMTZjNDNkOWIwMzMzMjdhNDU3MzJhOWUxMzg5OWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+          "resource": "repo://notify-core.mjs#L252-L300",
+          "version": "repo-lines-v1:sha256:e341f31b935130293587573c2481a1247ae0af9c1408a5aa8cc40a7b90f39a2c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MmIwYWQxYTk2MGUwMGQ5ZjY0YjAxMWZkZmEzNTdjMjM0ZGFjZTA4NjBiOTcyZjAzOGVlYTE5MTJhY2YzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxOTQ2ZDE3NThiODIzOTg1YmRjNDVlNmRhZGZlMmNhZDEzNDE5NDBhNWIxZDA2ZGVmMzJkNDM1Yzk2N2VlZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwODQ3Mjg3NDgyZTc2ZmIwMzQ2ZmVkZDgzZmM0NTQ3OGQ4OTkwYzNmZDY3ZGUyYjk5NjYyMzI5NzliY2RlN2QifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-11-12T21:01:26.550Z"
+    "at": "2026-11-17T10:21:55.004Z"
   }
 }

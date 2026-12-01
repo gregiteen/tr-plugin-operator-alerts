@@ -7,6 +7,9 @@ sources:
   - id: openwiki-source-682b3a55d56fdd7d71929a0b
     resource: repo://auth-client.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-09T22:07:13.679Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-12T21:44:55.834Z
 ---
 
 # Auth Integration

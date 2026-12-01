@@ -32,3 +32,7 @@ GEMINI.md
 # Hermes reads memories only from ~/.hermes/memories (its own notes store);
 # it gets Total Recall rules from AGENTS.md. Nothing here is read.
 .hermes/memories/
+
+# OpenWiki interrupted or in-flight refresh state
+/openwiki/.run.json
+/openwiki/.refresh-started.json
