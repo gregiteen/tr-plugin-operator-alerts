@@ -1,8 +1,9 @@
 import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel, notificationStatus, pollTelegramReplies } from './notify-core.mjs';
 import { readResponderConfig, writeResponderConfig, readResponderLog, RESPONDER_SOURCE } from './responder.mjs';
+import { runPushCommand } from './push-cli.mjs';
 
 const USAGE = `usage:
-  total-recall alerts send --title T --message M [--channels os,email,sms,webhook,github] [--event-id ID]
+  total-recall alerts send --title T --message M [--channels os,email,sms,webhook,github,webpush] [--event-id ID]
                                   [--decision-question QUESTION]
                                   [--severity info|high|critical] [--source S] [--failure] [--quiet-hours 22-7] [--config file] [--dry-run] [--no-respond] [--json]
   total-recall alerts responder [status|enable|disable|log [--limit N]]   agent started for each delivered alert
@@ -11,7 +12,10 @@ const USAGE = `usage:
   total-recall alerts config                    show the merged config (secret names only)
   total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
   total-recall alerts log [--limit N] [--json]  recent submissions from the ledger
-  total-recall alerts status [--check] [--json]  redacted route and ledger summary; optional local dry run`;
+  total-recall alerts status [--check] [--json]  redacted route and ledger summary; optional local dry run
+  total-recall alerts push-key --server ORIGIN --credential AUTH_NAME [--json]
+  total-recall alerts push-subscribe --server ORIGIN --credential AUTH_NAME [--json]  read subscription JSON from stdin
+  total-recall alerts push-unsubscribe --server ORIGIN --credential AUTH_NAME --id ID [--json]`;
 
 function flags(args) {
   const a = { _: [] };
@@ -35,6 +39,10 @@ async function execute(argv = []) {
   const a = flags(args.slice(1));
   if (['help', '--help', '-h'].includes(sub) || args.includes('--help')) {
     console.log(USAGE);
+    return;
+  }
+  if (['push-key', 'push-subscribe', 'push-unsubscribe'].includes(sub)) {
+    console.log(JSON.stringify(await runPushCommand(sub, args.slice(1))));
     return;
   }
   if (sub === 'status') {

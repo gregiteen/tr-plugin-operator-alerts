@@ -8,6 +8,12 @@
 
 ---
 
+## Web Push contract
+
+The owner mounts C7 routes through the host's plugin router loader. All three require a verified paired-device credential with `plugins:run`. Auth supplies `device_id`. Registration accepts the browser's subscription and rejects caller identity overrides. Removal checks ownership. The CLI uses these routes with a device credential from Auth. The page uses the browser Push API and the same authenticated routes.
+
+The native SSSS state document holds subscriptions and an enrollment revision for each. Compare-and-swap guards replacement and cleanup. Delivery checks the device credential's current Auth grant. It uses RFC 8291 encryption and VAPID from the Auth store, restricts destinations to configured HTTPS push origins, rejects redirects, and uses a configured HTTPS notification destination. A 404 or 410 removes only the revision used for that request.
+
 ## 1. System Topology
 The card component executes inside the Total Recall web application workbench via standard custom element lifecycles.
 

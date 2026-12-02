@@ -45,6 +45,9 @@ function validateSettings(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Notification configuration must be an object');
   for (const [channel, cfg] of Object.entries(value)) {
     if ((!Object.hasOwn(ADAPTERS, channel) && channel !== 'expo') || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('Invalid notification channel configuration');
+    if (channel === 'webpush' && Object.keys(cfg).some(key => !['endpoint_origins', 'navigate'].includes(key))) {
+      throw new Error('Web Push configuration accepts only endpoint_origins and navigate. Store credentials in Auth.');
+    }
     for (const [key, item] of Object.entries(cfg)) {
       if (['key', 'token', 'password', 'api_key', 'url'].includes(key)) throw new Error('Store credentials and private webhook URLs through auth and reference their secret names');
       if (key.endsWith('_secret') && (typeof item !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(item))) throw new Error('Invalid auth credential reference');
@@ -253,6 +256,11 @@ const ADAPTERS = {
       });
     }
     return { accepted: true, provider_id: r.result.message_id };
+  },
+
+  async webpush(alert, cfg, ctx) {
+    const { sendWebPush } = await import('./webpush.mjs');
+    return sendWebPush(alert, cfg, ctx);
   },
 
   async webhook({ title, message, eventId, severity, source }, cfg, ctx) {

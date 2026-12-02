@@ -86,6 +86,40 @@
         ]
       },
       {
+        "name": "push-key",
+        "description": "Read the Web Push public key for a paired device",
+        "effect": "read",
+        "terminal_only": true,
+        "output": "json",
+        "args": [
+          { "name": "server", "flag": "--server", "type": "string", "label": "Server origin", "required": true },
+          { "name": "credential", "flag": "--credential", "type": "string", "label": "Auth credential name", "required": true }
+        ]
+      },
+      {
+        "name": "push-subscribe",
+        "description": "Register the paired device subscription from standard input",
+        "effect": "write",
+        "terminal_only": true,
+        "output": "json",
+        "args": [
+          { "name": "server", "flag": "--server", "type": "string", "label": "Server origin", "required": true },
+          { "name": "credential", "flag": "--credential", "type": "string", "label": "Auth credential name", "required": true }
+        ]
+      },
+      {
+        "name": "push-unsubscribe",
+        "description": "Remove a Web Push subscription owned by the paired device",
+        "effect": "destructive",
+        "terminal_only": true,
+        "output": "json",
+        "args": [
+          { "name": "server", "flag": "--server", "type": "string", "label": "Server origin", "required": true },
+          { "name": "credential", "flag": "--credential", "type": "string", "label": "Auth credential name", "required": true },
+          { "name": "id", "flag": "--id", "type": "string", "label": "Subscription ID", "required": true }
+        ]
+      },
+      {
         "name": "telegram-replies",
         "description": "Collect authenticated replies to Telegram decision alerts and route one to its owner",
         "effect": "write",
@@ -93,6 +127,14 @@
       }
     ]
   },
+  "runtime": {
+    "routers": ["push-router.mjs"]
+  },
+  "secrets": [
+    { "key": "OPERATOR_ALERTS_PUSH_PUBLIC_KEY", "description": "Web Push public key", "required": false },
+    { "key": "OPERATOR_ALERTS_PUSH_PRIVATE_KEY", "description": "Web Push signing key", "required": false },
+    { "key": "OPERATOR_ALERTS_PUSH_CONTACT", "description": "Web Push contact URI", "required": false }
+  ],
   "tasks": [
     {
       "intent": "Route authenticated replies to operator decisions",
@@ -112,6 +154,27 @@
         "tag": "tr-operator-alerts-home",
         "module": "ui/home.js",
         "description": "Dispatch Watch"
+      },
+      {
+        "id": "push-key",
+        "kind": "panel",
+        "tag": "tr-operator-alerts-push-key",
+        "module": "ui/push.js",
+        "description": "Read the Web Push public key"
+      },
+      {
+        "id": "push-subscribe",
+        "kind": "panel",
+        "tag": "tr-operator-alerts-push-subscribe",
+        "module": "ui/push.js",
+        "description": "Enable notifications on this device"
+      },
+      {
+        "id": "push-unsubscribe",
+        "kind": "panel",
+        "tag": "tr-operator-alerts-push-unsubscribe",
+        "module": "ui/push.js",
+        "description": "Disable notifications on this device"
       }
     ]
   },
@@ -156,7 +219,8 @@
   "reuse": {
     "commands": [
       "total-recall ssss status",
-      "total-recall auth session"
+      "total-recall auth session",
+      "total-recall auth secret"
     ],
     "owned": "Operator alert rules, delivery history, and multi-channel incident notification dispatch."
   },
