@@ -8,6 +8,12 @@
 
 ---
 
+## VIBEBRAIN_REMOTE W5
+
+1. Add the Auth-backed Web Push gateway and the native SSSS subscription store.
+2. Mount the device-bound key, registration, and removal routes. Declare matching CLI commands and page blocks.
+3. Verify protocol headers and payload, state changes, stale response races, refusals, and redaction. Run the Mac mini suite and plugin checks. Record the device integration dependency and evidence in the tracker.
+
 ## Phase 0: Audit & Baseline Verification
 Establish verified baseline and complete comprehensive repository audit.
 - Complete audit document covering findings A-001 through A-004.

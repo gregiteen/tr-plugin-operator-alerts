@@ -7,6 +7,14 @@
 > **Audit Status**: Complete
 > **Audited commit**: `0a2bdf12074642fdd3bba1de1594a5aa77d0a83a`
 
+## 2026-12-01 Web Push audit
+
+W5 implements the Operator Alerts side of VIBEBRAIN_REMOTE C7 and A-008. At `030e8eb`, the checkout has neither a Web Push adapter nor subscription routes. The host loads manifest-declared Express routers. Its installed Auth middleware verifies PATs and exposes their key IDs. The device binding depends on Auth C1 supplying the verified `device_id`. The existing native plugin store writes tenant-private SSSS documents through the kernel with version checks. The Mac mini baseline passed 34 tests across three files.
+
+RFC 8030 defines the HTTPS submission, TTL and expired subscription handling. RFC 8291 specifies encrypted Web Push content. RFC 8292 defines origin-bound VAPID credentials. The declarative payload uses `web_push: 8030` and a visible notification with a navigation URL. The browser service supplies the endpoint. The server must constrain its outbound destinations before making a request. [RFC 8030](https://www.rfc-editor.org/rfc/rfc8030.html) · [RFC 8291](https://www.rfc-editor.org/rfc/rfc8291.html) · [RFC 8292](https://www.rfc-editor.org/rfc/rfc8292.html) · [Declarative Web Push](https://webkit.org/blog/16535/) · [Platform setup](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers)
+
+Use the existing alert dispatch pipeline and the maintained `web-push` library for request encoding and signing. Use Auth for startup credentials and device verification. The route and CLI return a subscription ID without endpoint or encryption material. [Push API working draft](https://www.w3.org/TR/2026/WD-push-api-20261116/) · [Library documentation](https://github.com/web-push-libs/web-push/tree/v4.0.0)
+
 ---
 
 ## Process note

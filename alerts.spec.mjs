@@ -218,11 +218,16 @@ describe('operator-alerts manifest', () => {
     const cli = await import('./cli.mjs');
     expect(m.id).toBe('operator-alerts');
     expect(typeof cli.run).toBe('function');
-    expect(m.cli.subcommands.map((s) => s.name)).toEqual(['send', 'test', 'config', 'log', 'responder', 'status', 'telegram-replies']);
+    expect(m.cli.subcommands.map((s) => s.name)).toEqual([
+      'send', 'test', 'config', 'log', 'responder', 'status', 'push-key', 'push-subscribe', 'push-unsubscribe', 'telegram-replies',
+    ]);
     expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log']);
     expect(m.cli.subcommands.find((s) => s.name === 'status')).toMatchObject({ effect: 'read', output: 'json' });
     expect(m.ui.home).toBe('home');
-    expect(m.ui.elements).toEqual([expect.objectContaining({ id: 'home', kind: 'panel', module: 'ui/home.js' })]);
+    expect(m.ui.elements).toEqual([
+      expect.objectContaining({ id: 'home', kind: 'panel', module: 'ui/home.js' }),
+      ...['push-key', 'push-subscribe', 'push-unsubscribe'].map(id => expect.objectContaining({ id, kind: 'panel', module: 'ui/push.js' })),
+    ]);
   });
 });
 

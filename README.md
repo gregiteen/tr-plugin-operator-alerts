@@ -32,6 +32,22 @@ Use `total-recall alerts`. `alerts test` is a dry run. Provider acceptance and r
 
 Config, reservations, ledger and history use the native state bridge. Provider delivery verification and recovery from an ambiguous submission remain open.
 
+## Web Push for paired devices
+
+Configure the channel with `total-recall alerts config set webpush '<JSON>'`. Set `endpoint_origins` to the exact HTTPS origins issued by your supported browsers' push services. Set `navigate` to the HTTPS address that a notification should open. Store the matching P-256 VAPID public and private keys and contact URI with `total-recall auth secret set NAME --stdin`, using `OPERATOR_ALERTS_PUSH_PUBLIC_KEY`, `OPERATOR_ALERTS_PUSH_PRIVATE_KEY`, and `OPERATOR_ALERTS_PUSH_CONTACT`. The host loads the key pair at startup. After a key rotation, devices must enroll with the new public key.
+
+Use the notification page blocks from the paired browser, or use the CLI with an Auth reference to a paired device credential and the server origin.
+
+```sh
+total-recall alerts push-key --server "$TR_ALERTS_ORIGIN" --credential MY_DEVICE_CREDENTIAL --json
+total-recall alerts push-subscribe --server "$TR_ALERTS_ORIGIN" --credential MY_DEVICE_CREDENTIAL --json < subscription.json
+total-recall alerts push-unsubscribe --server "$TR_ALERTS_ORIGIN" --credential MY_DEVICE_CREDENTIAL --id "$SUBSCRIPTION_ID" --json
+```
+
+Send the browser's PushSubscription JSON directly to `POST /api/operator-alerts/push/subscriptions`. The response provides its `id` and verified `device_id`. Fetch `public_key` from `GET /api/operator-alerts/push/key` before enrolling. Use `DELETE /api/operator-alerts/push/subscriptions/:id` to remove enrollment. Each request needs a paired device credential with `plugins:run`.
+
+Select `webpush` in `alerts send --channels` to dispatch. A delivery receipt reports how many push requests the service accepted, failed, or caused to be removed. Client display requires a compatible browsing context. Browsers using traditional Web Push also need the host service worker to display incoming notifications.
+
 ## Dispatch Watch
 
 Open the plugin Home to see configured route names and the recent receipt timeline. The optional dry check runs the existing local channel checks and shows their states. `total-recall alerts status --json` provides the same redacted read model. `--check` adds dry-run results. The full settings, receipts and live send remain available through the operator CLI.

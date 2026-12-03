@@ -14,6 +14,10 @@ Modernize the `<tr-operator-alerts-card>` interface for `tr-plugin-operator-aler
 ## 2. Operator Experience
 Operators inspect operational telemetry, review logs, dispatch commands, and verify runtime state directly within the embedded card interface.
 
+### Web Push for paired devices
+
+A paired device can fetch the public application key, register its browser subscription, and remove its own subscription. An operator can select Web Push alongside the current alert routes. The gateway reports acceptance, counts failed deliveries, and removes subscriptions the push service reports as expired or gone. Each subscription operation has a CLI command and a page block with provider-neutral copy.
+
 ## 3. Functional Requirements
 ### FR-1: Domain Screen Navigation
 - Provide tabs for screen switching across `dispatch`, `channels`, `test`, `log`.

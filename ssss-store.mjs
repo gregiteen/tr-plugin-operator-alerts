@@ -11,3 +11,4 @@ if (process.env.TR_PACKAGE_ROOT) {
   source = path.join(root, 'src/core/plugin-state-store.mjs');
 } else source = require.resolve('total-recall-brain/src/core/plugin-state-store.mjs');
 export const { PluginStateStore } = await import(pathToFileURL(source).href);
+export const nativeHostRoot = path.resolve(path.dirname(source), '../..');
