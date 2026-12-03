@@ -38,3 +38,6 @@ Audit complete; baseline suite 18/18.
 1. Full suite, real exit code.
 2. Install the plugin build on the Mac mini, enable the responder, send one real test alert, and read the Metaharness job it started.
 3. Confirm a second identical alert is recorded as a duplicate and starts nothing.
+# Per-plugin status and failure evidence (2026-12-01)
+
+Deliver the shared status command and owner-attributed receipts in Operator Alerts first. Verify source failures, duplicate delivery, missing evidence and old receipts. Check the scheduled failure handoff through the existing Automations and Metaharness plugin interfaces and identify producer gaps per installed plugin. Roll out gated releases through their owners, then verify across the actual brains.

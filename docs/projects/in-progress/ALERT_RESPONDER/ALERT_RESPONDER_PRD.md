@@ -39,3 +39,6 @@ When an operator alert is sent, an agent is started to find the cause and fix it
 ## Non-goals
 - Running or supervising agents (Metaharness owns that).
 - Fixing the individual alerts listed in audit A-005 (their owning plugins).
+# Per-plugin status and failure evidence (2026-12-01)
+
+Every installed plugin has a status entry on each covered brain, showing the last observed execution, notification and repair evidence with timestamps and explicit gaps. A plugin without recent evidence reports unknown. Observable system failures enter Operator Alerts with the exact owning plugin, brain/node, and a stable bounded incident ID, and the existing responder uses its verified owner and release policy.

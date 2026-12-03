@@ -57,3 +57,6 @@ alerts send ──> sendNotification (deliver, ledger, history)        notify-co
 - Agents are started only through Metaharness; quota, model choice, worktrees and job records stay there.
 - No machine paths, repository names or model names in source. The workspace comes from config; when unset the agent starts in the home directory.
 - Loop guard: alerts with source `alert-responder` are always skipped, whatever the skip list says.
+# Per-plugin status and failure evidence (2026-12-01)
+
+Keep reporting and delivery in Operator Alerts. Read the installed plugin library and Automations outcomes through their supported interfaces. Keep origin and owner distinct on scheduler events so existing responder ownership checks still apply. Reuse the delivery and responder ledgers and redact untrusted output and private details. Never invoke arbitrary plugin operations as a status check.
