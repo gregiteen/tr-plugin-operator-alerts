@@ -27,6 +27,22 @@ const config = {
 async function core() { return import('./notify-core.mjs'); }
 
 describe('operator-alerts core', () => {
+  it('attributes a scheduled delivery to the plugin while redacting the incident payload', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 200 }));
+    const { readAuthSecret } = await import('./auth-client.mjs');
+    vi.mocked(readAuthSecret).mockResolvedValueOnce('https://example.invalid/fixture');
+    const { sendNotification, notificationStatus } = await core();
+    const routes = { webhook: { url_secret: 'NOTIFY_TEST_KEY' } };
+    await sendNotification({ title: 'Scheduled task failed: system-monitor traffic', message: 'private diagnostic',
+      source: 'automations', eventId: 'plugin-task-node-system-monitor-traffic-fixture', channels: ['webhook'],
+      config: routes, respond: false });
+    const status = await notificationStatus(routes, { plugin: 'system-monitor' });
+    expect(status.coverage).toBe('observed');
+    expect(status.recentReceipts).toMatchObject([{ owner: 'system-monitor', channel: 'webhook', status: 'accepted' }]);
+    expect(JSON.stringify(status)).not.toContain('private diagnostic');
+    expect((await notificationStatus(routes, { plugin: 'other-owner' })).coverage).toBe('unobserved');
+  });
+
   it('records routine usage signals once without calling either configured channel', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch');
     const { sendNotification, readNotificationLedger } = await core();

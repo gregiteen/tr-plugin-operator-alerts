@@ -23,6 +23,7 @@ const history = new PluginStateStore(path.join(HOME_DIR, 'notification-history.j
 const LOG = history.documentPath;
 const DECISION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const privateTelegramId = value => /^[1-9][0-9]{0,15}$/.test(String(value));
+const ownerId = value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value) ? value : null;
 const decisionStore = chat => new PluginStateStore(path.join(HOME_DIR, `telegram-decisions-${crypto.createHash('sha256').update(chat).digest('hex')}.json`), 'operator-alerts');
 const emptyDecisions = () => ({ offset: 0, messages: {}, pending: {} });
 
@@ -310,13 +311,17 @@ export async function sendNotification(opts) {
   if (decision !== null && (typeof decision !== 'string' || !decision.trim() || decision.length > 500 || !eventId || !source)) {
     throw new Error('A decision alert requires a question of at most 500 characters, a stable event ID and an owner source');
   }
+  const scheduled = source === 'automations'
+    ? (await import('./responder.mjs')).scheduledFailure({ source, eventId, title })
+    : null;
+  const owner = ownerId(scheduled?.id || source);
   if (isUsageSignal(source, eventId, title) && !decision) {
     const row = { channel: 'internal', event_id: eventId, source, at: new Date().toISOString(),
       status: 'suppressed', reason: 'no-operator-decision' };
     if (!dry) {
       const recorded = eventId && readNotificationLedger().some(entry =>
         entry.channel === 'internal' && entry.event_id === eventId && entry.source === source);
-      if (!recorded) ledger.append({ ...row, title, message, severity });
+      if (!recorded) ledger.append({ ...row, owner, title, message, severity });
     }
     return [{ ...row, ...(dry ? { dry: true } : {}) }];
   }
@@ -357,7 +362,7 @@ export async function sendNotification(opts) {
           status: row.accepted ? 'accepted' : ctx.attempted ? 'unknown' : 'retryable',
           ...(row.provider_id ? { providerId: row.provider_id } : {}),
         });
-        ledger.append(row);
+        ledger.append({ ...row, owner });
       } catch {
         row.persistence = 'unverified';
       }
@@ -380,9 +385,13 @@ export async function sendNotification(opts) {
 const receiptStates = new Set(['accepted', 'failed', 'pending', 'duplicate', 'suppressed']);
 
 /** Browser-safe evidence from the same configuration, ledger and dry-run path as the CLI. */
-export async function notificationStatus(config, { check = false } = {}) {
+export async function notificationStatus(config, { check = false, plugin } = {}) {
+  if (plugin !== undefined && !ownerId(plugin)) throw new Error('Invalid plugin identifier.');
   const configuredChannels = Object.keys(config).sort();
-  const recentReceipts = readNotificationLedger().slice(-12).reverse().flatMap(row => {
+  const attributedOwner = row => ownerId(row?.owner || row?.source);
+  const receipts = readNotificationLedger();
+  const matching = plugin ? receipts.filter(row => attributedOwner(row) === plugin) : receipts;
+  const recentReceipts = matching.slice(-12).reverse().flatMap(row => {
     if (!row || typeof row.channel !== 'string' || (row.channel !== 'internal' && !Object.hasOwn(ADAPTERS, row.channel)) ||
         !receiptStates.has(row.status) || typeof row.at !== 'string') return [];
     const timestamp = Date.parse(row.at);
@@ -391,10 +400,12 @@ export async function notificationStatus(config, { check = false } = {}) {
       channel: row.channel,
       status: row.status,
       at: new Date(timestamp).toISOString(),
+      ...(attributedOwner(row) ? { owner: attributedOwner(row) } : {}),
       ...(row.outcome === 'unknown' ? { outcome: 'unknown' } : {}),
     }];
   });
-  const result = { ok: true, authOwner: 'auth', configuredChannels, recentReceipts };
+  const result = { ok: true, authOwner: 'auth', configuredChannels, recentReceipts,
+    ...(plugin ? { plugin, coverage: recentReceipts.length ? 'observed' : 'unobserved' } : {}) };
   if (check) {
     const checks = configuredChannels.length ? await sendNotification({
       title: 'Route readiness', message: 'Local dry run', channels: configuredChannels, config, dry: true,

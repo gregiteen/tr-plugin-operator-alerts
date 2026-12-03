@@ -76,6 +76,7 @@
         "effect": "read",
         "output": "json",
         "args": [
+          { "name": "plugin", "flag": "--plugin", "type": "string", "label": "Filter receipts by owning plugin" },
           {
             "name": "check",
             "flag": "--check",

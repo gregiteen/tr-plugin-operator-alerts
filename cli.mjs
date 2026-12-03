@@ -11,7 +11,7 @@ const USAGE = `usage:
   total-recall alerts config                    show the merged config (secret names only)
   total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
   total-recall alerts log [--limit N] [--json]  recent submissions from the ledger
-  total-recall alerts status [--check] [--json]  redacted route and ledger summary; optional local dry run`;
+  total-recall alerts status [--plugin ID] [--check] [--json]  redacted route and ledger summary; optional local dry run`;
 
 function flags(args) {
   const a = { _: [] };
@@ -38,8 +38,10 @@ async function execute(argv = []) {
     return;
   }
   if (sub === 'status') {
-    if (args.slice(1).some(arg => arg !== '--check' && arg !== '--json')) throw new Error('Unexpected status arguments');
-    console.log(JSON.stringify(await notificationStatus(loadConfig(), { check: a.check })));
+    const options = args.slice(1);
+    if (options.some((arg, i) => arg !== '--check' && arg !== '--json' && arg !== '--plugin' && options[i - 1] !== '--plugin')
+        || (options.includes('--plugin') && !a.plugin)) throw new Error('Unexpected status arguments');
+    console.log(JSON.stringify(await notificationStatus(loadConfig(), { check: a.check, plugin: a.plugin })));
     return;
   }
   if (sub === 'telegram-replies') {
