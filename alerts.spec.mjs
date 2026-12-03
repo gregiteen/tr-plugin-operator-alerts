@@ -219,10 +219,11 @@ describe('operator-alerts manifest', () => {
     expect(m.id).toBe('operator-alerts');
     expect(typeof cli.run).toBe('function');
     expect(m.cli.subcommands.map((s) => s.name)).toEqual([
-      'send', 'test', 'config', 'log', 'responder', 'status', 'push-key', 'push-subscribe', 'push-unsubscribe', 'telegram-replies',
+      'send', 'test', 'config', 'log', 'responder', 'status', 'acknowledge', 'push-key', 'push-subscribe', 'push-unsubscribe', 'telegram-replies',
     ]);
     expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log']);
     expect(m.cli.subcommands.find((s) => s.name === 'status')).toMatchObject({ effect: 'read', output: 'json' });
+    expect(m.cli.subcommands.find((s) => s.name === 'acknowledge')).toMatchObject({ effect: 'write', output: 'json' });
     expect(m.ui.home).toBe('home');
     expect(m.ui.elements).toEqual([
       expect.objectContaining({ id: 'home', kind: 'panel', module: 'ui/home.js' }),
@@ -232,6 +233,38 @@ describe('operator-alerts manifest', () => {
 });
 
 describe('redacted alert status', () => {
+  it('keeps delivery receipts visible amid internal signals and persists idempotent review', async () => {
+    const { acknowledgeReceipt, notificationStatus } = await core();
+    const { PluginStateStore } = await import('./ssss-store.mjs');
+    const ledger = new PluginStateStore(path.join(home, 'sent.jsonl'), 'operator-alerts');
+    const at = '2026-11-08T10:00:00.000Z';
+    ledger.write([
+      { channel: 'email', status: 'failed', at, outcome: 'unknown', event_id: 'private-event', error: 'private-error' },
+      { channel: 'os', status: 'accepted', at, provider_id: 'private-record' },
+      ...Array.from({ length: 12 }, () => ({ channel: 'internal', status: 'suppressed', at })),
+    ]);
+    const original = fs.readFileSync(ledger.documentPath);
+    expect((await notificationStatus({})).recentReceipts.every(row => row.channel === 'internal')).toBe(true);
+
+    const watch = await notificationStatus({}, { watch: true });
+    expect(watch.recentReceipts).toEqual([
+      { channel: 'os', status: 'accepted', at, receipt: expect.stringMatching(/^[a-f0-9]{64}$/), acknowledgedAt: null },
+      { channel: 'email', status: 'failed', at, outcome: 'unknown', receipt: expect.stringMatching(/^[a-f0-9]{64}$/), acknowledgedAt: null },
+    ]);
+    expect(JSON.stringify(watch)).not.toContain('private-');
+    expect(() => acknowledgeReceipt('../sent.jsonl')).toThrow('Unknown alert receipt');
+    expect(() => acknowledgeReceipt('0'.repeat(64))).toThrow('Unknown alert receipt');
+
+    const receipt = watch.recentReceipts[1].receipt;
+    const reviewed = acknowledgeReceipt(receipt);
+    expect(reviewed).toEqual({ receipt, acknowledgedAt: expect.any(String) });
+    expect(acknowledgeReceipt(receipt)).toEqual(reviewed);
+    expect((await notificationStatus({}, { watch: true })).recentReceipts[1]).toEqual({
+      ...watch.recentReceipts[1], acknowledgedAt: reviewed.acknowledgedAt,
+    });
+    expect(fs.readFileSync(ledger.documentPath)).toEqual(original);
+  });
+
   it('reads only safe fields and uses the existing dry-run route checks on request', async () => {
     const transport = vi.spyOn(globalThis, 'fetch');
     const { readAuthSecret } = await import('./auth-client.mjs');

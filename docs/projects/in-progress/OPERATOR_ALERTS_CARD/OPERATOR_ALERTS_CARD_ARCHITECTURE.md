@@ -59,3 +59,11 @@ Use the existing status receipts and channel checks. Render only safe outcomes, 
 ## DOCS-QS-01 — Workflow evidence boundary
 
 The owner README links to authored documentation under `docs/`. The quick start describes local execution separately from configured runtime behavior. The owner dry-run and dispatch test uses fake Auth and delivery adapters. No real recipient or notification channel was contacted. The capture is stored once and linked from the [Quick start and screenshot](../../../QUICKSTART.md#local-verification).
+
+## Dispatch Watch receipt review
+
+The Home reads `status --watch --json` through the authenticated host. The optional watch projection excludes internal signals from the recent receipt window and adds an opaque receipt reference and acknowledgement time. The default status response retains its existing shape. The existing dry check remains opt-in through `--check`.
+
+The declared `acknowledge` write accepts only a receipt reference that matches a persisted delivery row. The reference derives from the ledger position and public receipt fields. A per-receipt native SSSS document stores the first acknowledgement. Repeated calls and version conflicts reuse the persisted result. The delivery ledger stays append-only. A paired Remote needs the host's existing device write grant for acknowledgement. Status and dry checks use the read grant.
+
+Home uses the design tokens and its own inline-size for responsive layout. It refreshes visible status at the manifest's 60-second cadence. Composable page blocks document responder and decision reply workflows without binding the raw logs or running either operation on mount.

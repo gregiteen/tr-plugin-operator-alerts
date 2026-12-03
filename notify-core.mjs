@@ -391,25 +391,57 @@ export async function sendNotification(opts) {
 }
 
 const receiptStates = new Set(['accepted', 'failed', 'pending', 'duplicate', 'suppressed']);
+const isDeliveryReceipt = row => row && Object.hasOwn(ADAPTERS, row.channel) &&
+  receiptStates.has(row.status) && typeof row.at === 'string' && Number.isFinite(Date.parse(row.at));
+// Ledger positions are stable across appends and distinguish receipts with identical public evidence.
+const receiptReference = (row, index) => crypto.createHash('sha256')
+  .update(JSON.stringify([index, row.channel, row.status, row.at, row.outcome === 'unknown']))
+  .digest('hex');
+const acknowledgementStore = receipt => new PluginStateStore(
+  path.join(HOME_DIR, `acknowledgements/${receipt}.json`), 'operator-alerts',
+);
+
+export function acknowledgeReceipt(receipt) {
+  if (typeof receipt !== 'string' || !/^[a-f0-9]{64}$/.test(receipt) ||
+      !readNotificationLedger().findLast((row, index) => isDeliveryReceipt(row) && receiptReference(row, index) === receipt)) {
+    throw new Error('Unknown alert receipt.');
+  }
+  const store = acknowledgementStore(receipt);
+  const existing = store.read(null);
+  if (existing) return existing;
+  const result = { receipt, acknowledgedAt: new Date().toISOString() };
+  try {
+    store.write(result);
+    return result;
+  } catch (error) {
+    if (!error.message.includes('version conflict')) throw error;
+    const concurrent = store.read(null);
+    if (!concurrent) throw error;
+    return concurrent;
+  }
+}
 
 /** Browser-safe evidence from the same configuration, ledger and dry-run path as the CLI. */
-export async function notificationStatus(config, { check = false, plugin } = {}) {
+export async function notificationStatus(config, { check = false, plugin, watch = false } = {}) {
   if (plugin !== undefined && !ownerId(plugin)) throw new Error('Invalid plugin identifier.');
   const configuredChannels = Object.keys(config).sort();
   const attributedOwner = row => ownerId(row?.owner || row?.source);
   const receipts = readNotificationLedger();
-  const matching = plugin ? receipts.filter(row => attributedOwner(row) === plugin) : receipts;
-  const recentReceipts = matching.slice(-12).reverse().flatMap(row => {
+  const matching = receipts.map((row, index) => ({ row, index }))
+    .filter(({ row }) => (!plugin || attributedOwner(row) === plugin) && (!watch || isDeliveryReceipt(row)));
+  const recentReceipts = matching.slice(-12).reverse().flatMap(({ row, index }) => {
     if (!row || typeof row.channel !== 'string' || (row.channel !== 'internal' && !Object.hasOwn(ADAPTERS, row.channel)) ||
         !receiptStates.has(row.status) || typeof row.at !== 'string') return [];
     const timestamp = Date.parse(row.at);
     if (!Number.isFinite(timestamp)) return [];
+    const receipt = watch ? receiptReference(row, index) : null;
     return [{
       channel: row.channel,
       status: row.status,
       at: new Date(timestamp).toISOString(),
       ...(attributedOwner(row) ? { owner: attributedOwner(row) } : {}),
       ...(row.outcome === 'unknown' ? { outcome: 'unknown' } : {}),
+      ...(watch ? { receipt, acknowledgedAt: acknowledgementStore(receipt).read(null)?.acknowledgedAt ?? null } : {}),
     }];
   });
   const result = { ok: true, authOwner: 'auth', configuredChannels, recentReceipts,

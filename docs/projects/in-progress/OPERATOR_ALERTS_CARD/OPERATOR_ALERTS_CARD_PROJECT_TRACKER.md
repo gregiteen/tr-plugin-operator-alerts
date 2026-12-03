@@ -104,3 +104,18 @@ Goal: document the local workflow and capture evidence for the supported path.
 | 2026-12-02T01:08:10Z | Codex | Exercised real Auth C1 pairing, the native router loader, and all three commands through the native plugin runner against an isolated store. Exercised all three page panels in a local browser. | Native verification passed, including revocation. Browser verification used a controlled PushManager boundary and real HTTP routes and SSSS state. External service and phone delivery remain unverified. | Package dry run included the router, gateway, CLI, page blocks, and native panels. All three W5 blocks passed validation. |
 | 2026-12-02T01:08:10Z | Codex | Ran the separate creator Home coverage check and the documentation audit checker. | W5 coverage and this project's audit passed. The broader checks flagged existing Home coverage gaps for `responder` and `telegram-replies`, and missing audit sections in `ALERT_RESPONDER`. | `record.mjs --home` and `check-audit.mjs`. |
 | 2026-12-02T01:09:25Z | Codex | Investigated two existing responder test timeouts in one full-gate run. Limited the Web Push module load to deliveries that use its channel and reran the full gate. | Plugin compliance and all 44 tests passed on the rerun. The gate reported zero findings. | `total-recall code-quality run --tier full` and the raw test report. |
+
+## Dispatch Watch upgrade
+
+- [x] DW-01 through DW-03. Implement and verify live delivery status, dry-run readiness, and durable acknowledgement at desktop and 440px.
+- [x] DW-04. Close responder and decision reply coverage and verify all page blocks.
+- [x] Run the Mac mini owner suite, creator gate, and browser walkthrough.
+
+## Action Log
+
+| Timestamp (UTC) | Agent | Action | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-03T06:37Z | Codex | Audited the checkout, owner CLI, Home bridge, and active project. Recorded requirements and implementation plan. | Baseline passed 45/45 tests. Creator check had one coverage failure and zero warnings. The installed status window contained only internal signals. | `npm test`, `record.mjs . --home --json`, `total-recall alerts status --json` |
+| 2026-12-03T06:41Z | Codex | Added delivery status, native acknowledgement, responsive controls, and both missing page blocks. | The first verification passed 46 tests and closed all operation coverage. The owning project passed the audit checker. The repository-wide audit still reports the previously recorded ALERT_RESPONDER documentation gaps. | `npm test`, `record.mjs . --home --json`, `check-audit.mjs docs/projects` |
+| 2026-12-03T06:45Z | Codex | Verified the final source on the Mac mini. The browser preview used the native plugin runner and isolated SSSS writes. | Live read returned 12 delivery receipts and two configured routes. Chrome at 1280px and in a 440px container passed the no-overflow and 44px target checks. Dry run showed a passed and a failed route. Filtering and acknowledgement worked across reloads. Concurrent acknowledgements returned the same timestamp and preserved the receipt ledger. The preview and test state were removed. | 46/46 tests, 19 creator passes with zero failures and warnings, zero plugin compliance diagnostics. The paired-device write grant was verified from the host and Auth source. |
+| 2026-12-03T06:45Z | Codex | Prepared the worktree for the Metaharness commit. | The operator assigned the commit to the harness. The unmerged check also reports the pre-existing branch `meta-harness/route-mx5capss-1-codex` with one unpushed commit. | `total-recall git unmerged --json` |
