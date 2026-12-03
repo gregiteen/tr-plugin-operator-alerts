@@ -136,3 +136,13 @@ The owner README is the explanation entry point. Its generated or previously mod
 The owner dry-run and dispatch test uses fake Auth and delivery adapters. No real recipient or notification channel was contacted.
 
 Disposition: preserve the observed boundary and publish it alongside the runnable quick start. See [Quick start and screenshot](../../../QUICKSTART.md#local-verification) and [captured output](../../../evidence/quickstart-cli.png).
+
+## 2026-12-03 Dispatch Watch audit
+
+- DW-01. The current Home lists the newest 12 ledger rows. The installed status showed 12 suppressed internal usage signals and no delivery receipts in that window. Home needs the latest recorded delivery receipts before applying its display limit. The existing status shape is consumed by other plugins.
+- DW-02. The desktop media query observes the viewport. An embedded 440px Home needs to reflow by component width. Keep the custom element and the status, receipts, routes, checks, refresh, and check selectors.
+- DW-03. The owner has a real local dry-run operation and an authenticated browser bridge. Neither the manifest nor the owner CLI implements acknowledgement. The native SSSS store supports persistent writes with version checking. The Remote bridge permits declared browser-safe reads and writes under the host's normal scopes.
+- DW-04. The creator gate reports missing `responder` and `telegram-replies` page coverage. Responder output includes local configuration and raw history. Reply polling can advance the queue and dispatch a handoff. Keep these workflows deliberate and expose only safe result fields in catalog bindings.
+- Baseline on the Mac mini worktree. `npm test` passed 45 tests across four root-level specs. This checkout has no `test/` directory. `record.mjs . --home --json` exited 1 with 16 passes, one failure and zero warnings.
+
+Audit Status: Complete

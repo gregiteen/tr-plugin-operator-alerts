@@ -1,4 +1,4 @@
-import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel, notificationStatus, pollTelegramReplies } from './notify-core.mjs';
+import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel, notificationStatus, acknowledgeReceipt, pollTelegramReplies } from './notify-core.mjs';
 import { readResponderConfig, writeResponderConfig, readResponderLog, RESPONDER_SOURCE } from './responder.mjs';
 import { runPushCommand } from './push-cli.mjs';
 
@@ -12,7 +12,9 @@ const USAGE = `usage:
   total-recall alerts config                    show the merged config (secret names only)
   total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
   total-recall alerts log [--limit N] [--json]  recent submissions from the ledger
-  total-recall alerts status [--plugin ID] [--check] [--json]  redacted route and ledger summary; optional local dry run
+  total-recall alerts status [--plugin ID] [--watch] [--check] [--json]  redacted route and ledger summary; optional local dry run
+  total-recall alerts acknowledge --receipt ID [--json]  mark a recorded delivery receipt reviewed
+  total-recall alerts telegram-replies [--json]  route authenticated decision replies
   total-recall alerts push-key --server ORIGIN --credential AUTH_NAME [--json]
   total-recall alerts push-subscribe --server ORIGIN --credential AUTH_NAME [--json]  read subscription JSON from stdin
   total-recall alerts push-unsubscribe --server ORIGIN --credential AUTH_NAME --id ID [--json]`;
@@ -24,6 +26,7 @@ function flags(args) {
     if (t === '--dry-run') a.dry = true;
     else if (t === '--json') a.json = true;
     else if (t === '--check') a.check = true;
+    else if (t === '--watch') a.watch = true;
     else if (t === '--no-respond') a.noRespond = true;
     else if (t === '--respond') a.respond = true;
     else if (t === '--failure') a.failure = true;
@@ -47,9 +50,15 @@ async function execute(argv = []) {
   }
   if (sub === 'status') {
     const options = args.slice(1);
-    if (options.some((arg, i) => arg !== '--check' && arg !== '--json' && arg !== '--plugin' && options[i - 1] !== '--plugin')
+    if (options.some((arg, i) => !['--check', '--watch', '--json', '--plugin'].includes(arg) && options[i - 1] !== '--plugin')
         || (options.includes('--plugin') && !a.plugin)) throw new Error('Unexpected status arguments');
-    console.log(JSON.stringify(await notificationStatus(loadConfig(), { check: a.check, plugin: a.plugin })));
+    console.log(JSON.stringify(await notificationStatus(loadConfig(), { check: a.check, plugin: a.plugin, watch: a.watch })));
+    return;
+  }
+  if (sub === 'acknowledge') {
+    const options = args.slice(1).filter(arg => arg !== '--json');
+    if (options.length !== 2 || options[0] !== '--receipt') throw new Error('A receipt reference is required.');
+    console.log(JSON.stringify({ ok: true, ...acknowledgeReceipt(options[1]) }));
     return;
   }
   if (sub === 'telegram-replies') {
@@ -113,7 +122,8 @@ async function execute(argv = []) {
 export async function run(argv = []) {
   try { await execute(argv); }
   catch (error) {
-    const message = argv[3] === 'status' ? 'Could not read alert status.' : error.message;
+    const messages = { status: 'Could not read alert status.', acknowledge: 'Could not acknowledge the alert receipt.' };
+    const message = Object.hasOwn(messages, argv[3]) ? messages[argv[3]] : error.message;
     if (argv.includes('--json')) console.log(JSON.stringify({ ok: false, error: message }));
     else console.error(message);
     process.exitCode = 1;

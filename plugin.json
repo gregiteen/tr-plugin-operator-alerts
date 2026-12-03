@@ -77,6 +77,7 @@
         "output": "json",
         "args": [
           { "name": "plugin", "flag": "--plugin", "type": "string", "label": "Filter receipts by owning plugin" },
+          { "name": "watch", "flag": "--watch", "type": "boolean", "label": "Show delivery receipts and acknowledgement state" },
           {
             "name": "check",
             "flag": "--check",
@@ -84,6 +85,15 @@
             "label": "Run dry check",
             "description": "Run a local dry run of the configured routes"
           }
+        ]
+      },
+      {
+        "name": "acknowledge",
+        "description": "Record operator review of a delivery receipt",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "receipt", "flag": "--receipt", "type": "string", "label": "Receipt reference", "required": true }
         ]
       },
       {

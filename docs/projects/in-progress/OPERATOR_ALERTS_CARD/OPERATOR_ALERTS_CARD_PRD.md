@@ -68,3 +68,11 @@ Expose independent receipt outcome and channel-readiness views using redacted st
 ## DOCS-QS-01 — Quick-start acceptance
 
 Link the owner explanation to a repeatable first workflow and a useful next workflow. Describe prerequisites, output, and the boundary between local reads, writes, and provider use. The evidence must say which behavior was actually exercised. See [Quick start and screenshot](../../../QUICKSTART.md#local-verification).
+
+## Dispatch Watch at desktop and 440px
+
+- DW-R1. Show recent live delivery receipts with route, outcome, and time. Keep the last successful snapshot on a refresh failure and provide a view for unacknowledged receipts that need attention.
+- DW-R2. Show configured delivery channels and let the operator check local readiness explicitly. Show the result and time of the last check without claiming recipient delivery.
+- DW-R3. Let the operator record that a receipt was reviewed. Persist acknowledgement across refreshes and Home instances without changing delivery evidence or triggering a notification or reply.
+- DW-R4. Preserve existing selectors and support desktop and 440px containers with readable content, keyboard focus and 44px controls. Offer no credential forms and expose no raw private fields.
+- DW-R5. Catalog delivery review, automatic fault response, and decision reply intake in validated SSSS page blocks.

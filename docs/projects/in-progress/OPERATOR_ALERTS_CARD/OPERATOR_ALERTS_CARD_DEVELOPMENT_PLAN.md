@@ -57,3 +57,10 @@ Author focused owner SSSS documents using the declared operation IDs and existin
 1. Read the manifest, command help, and owner implementation.
 2. Run the selected local CLI or isolated fixture and record its output and exit status.
 3. Link the quick start and one shared capture, then verify all added relative links and whitespace. The [Quick start and screenshot](../../../QUICKSTART.md#local-verification) carries the outcome.
+
+## Dispatch Watch upgrade
+
+1. Add the optional watch projection and durable acknowledgement to the owner CLI and manifest. Check compatibility with existing status consumers, category validation and native authorization.
+2. Refine the Home around receipt triage and local readiness. Keep the existing element and selector contract, exercise all interactive controls, and check the layout at desktop and 440px.
+3. Update the receipt and readiness blocks. Add dedicated responder and decision reply blocks and run the creator gate for operation coverage.
+4. Verify with the owner suite, the exact creator command, and a real browser connected to the local owner operations. Exercise acknowledgement in isolated native state. Record limitations and leave the worktree for the harness commit.
