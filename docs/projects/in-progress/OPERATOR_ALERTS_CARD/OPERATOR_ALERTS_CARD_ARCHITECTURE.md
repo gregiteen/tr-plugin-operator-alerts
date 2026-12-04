@@ -93,3 +93,5 @@ Resolve `terminal-notifier` in the configured process PATH and support the stand
 The Remote owner surfaces a local unavailable state for a malformed ID on the recognized incident route before attempting lookup. Only successfully parsed opaque IDs enter the registry command or WebKit mount. Unrelated routes continue to be ignored by the incident handler.
 
 Existing async delivery and responder operations await the native `executePluginState` mutation in process. Retain the kernel’s version checks, mutation guard, ledger and recovery behavior. Existing synchronous callers keep the host store interface.
+
+The responder records an expired `dispatching` attempt as failed in the native store and appends a failure receipt before reserving any eligible replacement. It sends a deduplicated recovery notice with responder escalation disabled after recording the disposition. A replacement must still satisfy the configured hourly cap.

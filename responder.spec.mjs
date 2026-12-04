@@ -46,6 +46,16 @@ describe('responder decisions', () => {
     expect(decide({ alert, config: on, rows: rows.map((r) => ({ ...r, at: new Date(now - 2 * 3600_000).toISOString() })), now }).status).toBe('dispatching');
   });
 
+  it('retries a condition whose runner died before recording its outcome', async () => {
+    const { decide, DISPATCH_LEASE_MS } = await import('./responder.mjs');
+    // Inside the lease the runner may still be working, so the condition is not restarted.
+    expect(decide({ alert, config: on, record: { status: 'dispatching', at: new Date(now - 60_000).toISOString() }, now }).status).toBe('duplicate');
+    // Past the lease the runner is dead, so the alert is unanswered and is tried again.
+    expect(decide({ alert, config: on, record: { status: 'dispatching', at: new Date(now - DISPATCH_LEASE_MS - 1000).toISOString() }, now }).status).toBe('dispatching');
+    // A dispatched run still holds its cooldown, whatever its age.
+    expect(decide({ alert, config: on, record: { status: 'dispatched', at: new Date(now - DISPATCH_LEASE_MS - 1000).toISOString() }, now }).status).toBe('duplicate');
+  });
+
   it('keys a recurring monitor to one condition whatever its counters say', async () => {
     const { conditionKey } = await import('./responder.mjs');
     const a = conditionKey({ source: 'ai-models', title: 'Ecosystem Spend/Velocity Alert (1)' });
@@ -96,6 +106,35 @@ describe('respondToAlert', () => {
     expect(await respondToAlert(alert, { spawn, dry: true, now })).toMatchObject({ status: 'dispatching', dry: true });
     expect(spawn).not.toHaveBeenCalled();
     expect(readResponderLog()).toEqual([]);
+  });
+
+  it.each([
+    [2, 'dispatching', 'A fresh attempt was started.'],
+    [1, 'rate-limited', 'No replacement runner started.'],
+  ])('records expired dispatches at an hourly cap of %i', async (maxPerHour, status, notice) => {
+    const { respondToAlert, writeResponderConfig, readResponderLog, recordStore, conditionKey, DISPATCH_LEASE_MS, RESPONDER_SOURCE } = await import('./responder.mjs');
+    const send = vi.spyOn(await import('./notify-core.mjs'), 'sendNotification').mockResolvedValue([]);
+    const spawn = fakeSpawn();
+    await writeResponderConfig({ enabled: true, max_per_hour: maxPerHour });
+    await respondToAlert(alert, { spawn, now });
+
+    const retryAt = now + DISPATCH_LEASE_MS;
+    const next = { ...alert, eventId: 'e-2' };
+    await expect(respondToAlert(next, { dry: true, spawn, now: retryAt })).resolves.toMatchObject({ status, dry: true });
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+
+    await expect(respondToAlert(next, { spawn, now: retryAt })).resolves.toMatchObject({ status });
+    expect(spawn).toHaveBeenCalledTimes(maxPerHour);
+    expect(readResponderLog()).toEqual([
+      expect.objectContaining({ event_id: alert.eventId, status: 'dispatching' }),
+      expect.objectContaining({ event_id: alert.eventId, status: 'failed' }),
+      expect.objectContaining({ event_id: next.eventId, status }),
+    ]);
+    expect(recordStore(conditionKey(alert)).read(null)).toMatchObject({ status: maxPerHour === 1 ? 'failed' : 'dispatching' });
+    await respondToAlert(next, { spawn, now: retryAt + 1 });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining(notice), source: RESPONDER_SOURCE, respond: false }));
   });
 
   it('reports a failure instead of throwing', async () => {

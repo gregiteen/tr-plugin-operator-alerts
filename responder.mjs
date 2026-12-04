@@ -28,6 +28,8 @@ export const DEFAULT_CONFIG = Object.freeze({
 });
 const HOUR_MS = 60 * 60 * 1000;
 const STARTED = new Set(['dispatching', 'dispatched']);
+export const DISPATCH_LEASE_MS = 15 * 60 * 1000;
+const dispatchLeaseExpired = (record, now) => record?.status === 'dispatching' && now - Date.parse(record.at) >= DISPATCH_LEASE_MS;
 
 const home = () => process.env.TR_NOTIFY_HOME || path.join(os.homedir(), '.total-recall', 'notifications');
 const store = (name) => new PluginStateStore(path.join(home(), name), 'operator-alerts');
@@ -110,7 +112,8 @@ export function decide({ alert, config, record = null, rows = [], now = Date.now
   if (config.skip_sources.includes(alert.source)) return { status: 'skipped', reason: `source ${alert.source} is on the skip list` };
   if (scheduled && config.skip_sources.includes(scheduled.id)) return { status: 'skipped', reason: `owner ${scheduled.id} is on the skip list` };
   const last = Date.parse(record?.at);
-  if (record && STARTED.has(record.status) && Number.isFinite(last) && now - last < config.cooldown_hours * HOUR_MS) {
+  const fresh = Number.isFinite(last) && now - last < config.cooldown_hours * HOUR_MS;
+  if (record && STARTED.has(record.status) && fresh && !dispatchLeaseExpired(record, now)) {
     return { status: 'duplicate', reason: `an agent was started for this condition at ${record.at}` };
   }
   // Each start appends one 'dispatching' row; its later outcome row is the same start.
@@ -177,6 +180,12 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
     const decision = decide({ alert, config, record: prior, rows: readResponderLog(), now });
     if (dry) return { ...base, ...decision, dry: true };
     const row = { ...base, ...decision };
+    const expired = dispatchLeaseExpired(prior, now);
+    if (expired) {
+      const failed = { status: 'failed', error: 'The response runner did not report within its lease', failed_at: at };
+      await record.writeInProcess({ ...prior, ...failed });
+      await ledger().appendInProcess({ ...base, event_id: prior.event_id, ...failed });
+    }
     if (decision.status === 'dispatching') {
       await record.writeInProcess({
         ...row, incident: { ...alert, at }, cwd: alert.cwd || null, workspace: config.workspace,
@@ -188,6 +197,18 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
       row.runner_pid = startRunner(recordPath(key), spawn);
     }
     if (decision.status !== 'disabled') await ledger().appendInProcess(row);
+    if (expired) {
+      try {
+        const { sendNotification } = await import('./notify-core.mjs');
+        const outcome = row.runner_pid ? 'A fresh attempt was started.' : 'No replacement runner started.';
+        await sendNotification({
+          title: `Alert response interrupted: ${base.title}`.slice(0, 120),
+          message: `The alert response runner stopped before reporting its outcome. ${outcome}`,
+          eventId: `alert-responder-stale-${key.slice(0, 16)}-${at.slice(0, 10)}`,
+          source: RESPONDER_SOURCE, respond: false,
+        });
+      } catch { /* the response decision is already recorded */ }
+    }
     return row;
   } catch (error) {
     const row = { ...base, status: 'failed', error: String(error.message || error) };

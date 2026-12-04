@@ -96,4 +96,6 @@ Link the owner explanation to a repeatable first workflow and a useful next work
 
 Dispatch and review must retain the existing persistence and concurrency guarantees while passing the configured full gate with the existing test time limits.
 
+Preserve the responder's expired dispatch lease recovery and the cooldown for a successfully started job. A recovery notice must describe the recorded outcome of the replacement attempt. Dry runs and existing authenticated reply handling retain their behavior.
+
 - NAT-R5 (NAT-05 through NAT-08). In the native app at desktop and compact widths, direct selection resolves unreviewed and archived incidents independently of the latest page. Stale and malformed IDs show a useful unavailable state without selecting another record. The allowed producer HTTPS link is a secondary action inside the selected alert. Preserve the authorized detail projection, paging, explicit review, CLI behavior, Linux and other dispatch channels, and Web Push. Anonymous callers and project-only grants receive no global incident data.
