@@ -178,7 +178,7 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
     if (dry) return { ...base, ...decision, dry: true };
     const row = { ...base, ...decision };
     if (decision.status === 'dispatching') {
-      record.write({
+      await record.writeInProcess({
         ...row, incident: { ...alert, at }, cwd: alert.cwd || null, workspace: config.workspace,
         allow_verified_deploys: config.allow_verified_deploys,
         max_turns: alert.operatorReply ? Math.min(config.max_turns, 8) : config.max_turns,
@@ -187,11 +187,11 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
       });
       row.runner_pid = startRunner(recordPath(key), spawn);
     }
-    if (decision.status !== 'disabled') ledger().append(row);
+    if (decision.status !== 'disabled') await ledger().appendInProcess(row);
     return row;
   } catch (error) {
     const row = { ...base, status: 'failed', error: String(error.message || error) };
-    try { if (!dry) ledger().append(row); } catch { /* the send already succeeded */ }
+    try { if (!dry) await ledger().appendInProcess(row); } catch { /* the send already succeeded */ }
     return row;
   }
 }

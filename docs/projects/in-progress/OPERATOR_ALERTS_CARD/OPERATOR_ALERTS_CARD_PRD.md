@@ -79,7 +79,11 @@ Link the owner explanation to a repeatable first workflow and a useful next work
 
 ## Clickable Mac alerts and incident inbox
 
-- NAT-R1. A Mac notification body click opens the producer's explicit HTTPS incident URL or the exact local saved alert. The local detail link is a plugin-generated `file:` URL for this alert, usable after the sender exits. Caller-supplied destinations allow only absolute HTTPS without URL credentials. Navigation does not review the incident or start work.
+- NAT-R1. A Mac notification body click opens the exact persisted incident in Operator Alerts Home inside the installed native VibeBrain Remote app. It brings the window forward and connects to the Mac sender's own store. The only incident field in the URL is its opaque ID. Normal device pairing preserves the selection. Opening the link is read-only.
 - NAT-R2. The desktop route must identify a working modern macOS sender. A failed or unavailable actionable sender reports the failure while retaining the saved alert. Each alert has its own notification identifier.
 - NAT-R3. Dispatch Watch shows a persistent incident-level review inbox. Unreviewed incidents stay accessible beyond the recent receipt window. Mark reviewed persists across refresh and restart. Reviewed incidents remain accessible in history. Multi-channel deliveries and repeat submissions for one stable event share one review item. Preserve valid legacy receipt review and avoid grouping legacy rows without evidence.
 - NAT-R4. The Home can select an exact incident by its opaque ID and show its safe detail and source link when supplied. Private alert contents, credential data, and raw adapter diagnostics stay within authorized local detail access. Keep existing delivery receipts and command responses compatible.
+
+Dispatch and review must retain the existing persistence and concurrency guarantees while passing the configured full gate with the existing test time limits.
+
+- NAT-R5 (NAT-05 through NAT-08). In the native app at desktop and compact widths, direct selection resolves unreviewed and archived incidents independently of the latest page. Stale and malformed IDs show a useful unavailable state without selecting another record. The allowed producer HTTPS link is a secondary action inside the selected alert. Preserve the authorized detail projection, paging, explicit review, CLI behavior, Linux and other dispatch channels, and Web Push. Anonymous callers and project-only grants receive no global incident data.

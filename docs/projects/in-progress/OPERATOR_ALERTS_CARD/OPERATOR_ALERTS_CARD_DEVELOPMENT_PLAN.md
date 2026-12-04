@@ -71,3 +71,11 @@ Author focused owner SSSS documents using the declared operation IDs and existin
 2. Bind the paged review and reviewed views and exact item selection in Dispatch Watch and its composable surfaces. Preserve legacy status and acknowledgement entry points.
 3. Verify process restart, more than 12 newer incidents, same-source notification independence, concurrent reuse and review, unsupported links, old receipt behavior, desktop and compact Home, and CLI/manifest/package parity on the Mac mini.
 4. Verify official sender identity and one harmless local-only test notification on the target Mac. Observe actual visibility and click through to the selected source or private alert details. Record each observed result with the full gate receipts. Keep OS notification preferences under operator control.
+5. Remove repeated worker startup from the async state mutation paths identified in NAT-04. Keep the configured gate and test time limits, exercise the same native persistence, and recheck all declared incident operations and Home coverage.
+
+## Exact native click in VibeBrain Remote
+
+1. Retain the verified 50-test baseline in the assigned Mac mini source. Build the macOS open argument from the canonical native scheme, route, and persisted ID. Keep the producer link on the record and preserve the other channels.
+2. Register the narrow native scheme in the Remote bundle. Validate and accept it in the AppKit delegate, present the app window, and fetch the exact registry Home on the sender's local daemon using existing local or paired Auth. Keep the selection through normal pairing. Pass the ID to the Home mount and resolve it independently of the current page. Preserve registered project data isolation.
+3. Capture the exact sender argv with isolated fixtures. Open it via macOS in the staged native bundle against a real isolated daemon and legitimate pairing. Exercise compact and desktop windows, old and archived records, stale and malformed links, the secondary source, unchanged review state, and paging.
+4. Run the full Mac mini Alerts gates, creator Home validator, offline package inspection, Remote gates, native tests, and bundle verification. Preserve the linked source and installed native app as rollback targets. Record both candidates and activation status. Leave activation verification and the final physical body click to the parent.

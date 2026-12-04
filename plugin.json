@@ -42,6 +42,12 @@
             "flag": "--decision-question",
             "label": "Required operator decision",
             "type": "string"
+          },
+          {
+            "name": "incidentUrl",
+            "flag": "--incident-url",
+            "label": "HTTPS incident destination",
+            "type": "string"
           }
         ],
         "sensitive_output": true
@@ -94,6 +100,35 @@
         "output": "json",
         "args": [
           { "name": "receipt", "flag": "--receipt", "type": "string", "label": "Receipt reference", "required": true }
+        ]
+      },
+      {
+        "name": "incidents",
+        "description": "Read a paged incident review inbox",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "state", "flag": "--state", "type": "choice", "options": ["unreviewed", "archived"], "label": "Incident review state" },
+          { "name": "cursor", "flag": "--cursor", "type": "string", "label": "Opaque incident page cursor" },
+          { "name": "limit", "flag": "--limit", "type": "number", "label": "Page size" }
+        ]
+      },
+      {
+        "name": "incident",
+        "description": "Read exact safe details for an incident by opaque ID",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "id", "flag": "--id", "type": "string", "label": "Opaque incident ID", "required": true }
+        ]
+      },
+      {
+        "name": "review-incident",
+        "description": "Mark an incident reviewed",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "id", "flag": "--id", "type": "string", "label": "Opaque incident ID", "required": true }
         ]
       },
       {

@@ -113,8 +113,8 @@ export async function runResponse(recordPath, { run = spawnSync, env = process.e
   const outcome = started.error
     ? { ...summary, ...started, status: 'failed', failed_at: at }
     : { ...summary, ...started, status: 'dispatched', dispatched_at: at };
-  file.write({ ...outcome, task });
-  new PluginStateStore(path.join(path.dirname(path.dirname(recordPath)), 'responder.jsonl'), 'operator-alerts').append(outcome);
+  await file.writeInProcess({ ...outcome, task });
+  await new PluginStateStore(path.join(path.dirname(path.dirname(recordPath)), 'responder.jsonl'), 'operator-alerts').appendInProcess(outcome);
   if (started.error && !record.decision_reply) {
     const send = notify || (await import('./notify-core.mjs')).sendNotification;
     await send({
