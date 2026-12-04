@@ -46,6 +46,12 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 - [ ] Verify gated release instructions and document the installed release status.
 - [ ] Run the full owner gates and hand the isolated diff to Metaharness.
 
+## Response completion and recovery (2026-12-04)
+
+- [x] Audit the Mini and cloud responder ledgers and the terminal calendar-briefing job.
+- [x] Implement durable follow-up, stuck and failed dispatch recovery, safe Metaharness alert admission and exact-event replay.
+- [ ] Pass the Mac mini owner gates and verify recovered incidents against installed Metaharness job receipts.
+
 ## Action Log
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
 | --- | --- | --- | --- | --- |
@@ -66,3 +72,7 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 - 2026-12-02T02:04Z — Codex. Installed Operator Alerts now retains the owning plugin on new delivery receipts. Verified scoped status returns recorded Metaharness receipts and explicit unobserved coverage for Operator Alerts. All 34 owner tests passed. The fleet audit still owes proof for unscheduled and remote plugin producers.
 
 - 2026-12-03T01:45Z — Claude Code (subagent). Found the owner-attribution and `status --plugin` work uncommitted a day later; no session was editing this checkout. Re-ran the gates and committed it in three commits: code with spec and manifest argument, project documents, development dependency 3.52.19. Outcome: `npm test` 35/35 in 3 files, `total-recall code-quality plugin-check` passed, installed `alerts status --plugin system-monitor --json` returned owner-attributed receipts with coverage observed. Still open from the plan and not done here: the per-plugin status entry for every installed plugin, the fleet audit of unscheduled and remote producers, and release. Nothing pushed. Evidence: `notify-core.mjs`, `cli.mjs`, `alerts.spec.mjs`.
+
+- 2026-12-04T17:49Z — Codex. Verified alerts AR-05 through AR-07 and recorded the lifecycle repair, retry policy and live verification plan. Evidence came from responder receipts on the Mini and cloud, the cloud runner process check and Metaharness job `mx98lj3g-711b5ec9`.
+
+- 2026-12-04T18:25Z — Codex. The full Mini gate passed with zero findings, run `77253302-7c71-43a5-9227-17917bb70bb4`. The installed reconciler attached exact held Metaharness jobs to the original OpenWiki, AI Models and Hermes alert records. The previous calendar job returned a terminal turn-limit failure and entered retry. Terminal incident resolution and cloud adoption remain to be verified.

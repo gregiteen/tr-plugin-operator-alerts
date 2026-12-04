@@ -41,6 +41,14 @@ function updateDecisions(chat, change) {
 }
 export function readNotificationLedger() { const rows = ledger.read([]); if (!Array.isArray(rows)) throw new Error('Invalid notification ledger'); return rows; }
 
+/** Internal responder evidence. The public incident operation exposes only its safe summary. */
+export function responseIncident(source, eventId) {
+  if (!eventId) return null;
+  const value = incidentStore(incidentIdentity(source, eventId)).read(null);
+  if (!value || value.reviewedAt) return null;
+  return { title: value.title, message: value.message, source, eventId, severity: value.severity, at: value.createdAt };
+}
+
 function producerUrl(value) {
   if (value == null || value === '') return null;
   if (typeof value !== 'string' || value.length > 4096 || !/^https:\/\/[^/\\?#\s]/i.test(value)) {

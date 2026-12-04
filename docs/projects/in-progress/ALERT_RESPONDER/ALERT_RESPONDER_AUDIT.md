@@ -1,5 +1,11 @@
 # ALERT_RESPONDER — Audit
 
+## Missed and unverified responses (2026-12-04)
+
+- AR-05. Both active responders exclude all Metaharness incidents. The Mini ledger skipped direct pipeline failures and scheduled Metaharness commands. Capacity, quota and circuit breaker signals already have separate protection and must retain it.
+- AR-06. The Mini recorded job `mx98lj3g-711b5ec9` as dispatched for calendar briefings. Its terminal receipt says it reached the turn limit. The responder recorded no terminal state and there was no linked retry. Earlier OpenWiki and AI Models attempts failed admission.
+- AR-07. The cloud accepted the publishing alert `portfolio-site-publisher-failure-2026-12-04-5f9f3f82f4c8` on Telegram. Its response stayed dispatching after the recorded runner exited. Its ledger has older examples of the same condition. An expired lease requires another alert to trigger recovery today.
+
 ## Failure ownership and release authority (2026-12-01)
 
 - AR-01. Automations invokes `alerts send` from the scheduling brain with `source=automations`, a stable `plugin-task-` incident ID and the declared task in the title. The 1.1.5 CLI requires `--respond`, which the scheduler does not pass. The installed send dry run reproduced the missing response decision.

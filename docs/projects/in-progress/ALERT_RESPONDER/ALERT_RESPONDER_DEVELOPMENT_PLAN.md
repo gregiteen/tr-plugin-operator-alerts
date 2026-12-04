@@ -1,5 +1,11 @@
 # ALERT_RESPONDER — Development Plan
 
+## Response completion and recovery (2026-12-04)
+
+1. Persist incident and attempt identity across dispatch and job termination. Require a structured resolution with verification evidence. Keep the source and job references on recovery receipts.
+2. Reconcile through an Operator Alerts task in Automations. Preserve the responder off switch, rate limits, safety guards and authenticated reply handoff. Add exact historical replay and a read-only preview.
+3. Run the owner gates on the Mac mini. Use the installed responder and existing incident IDs to verify pickup on the owner nodes. Compare response receipts with exact Metaharness jobs and record any conditions that remain open.
+
 ## Failure ownership and release authority (2026-12-01)
 
 1. Restore CLI handoff for ordinary sends while preserving usage and decision handling. Carry the alert origin into the responder and scope deduplication by project.

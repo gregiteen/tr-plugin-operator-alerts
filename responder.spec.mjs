@@ -33,9 +33,9 @@ describe('responder decisions', () => {
     expect(decide({ alert: { ...alert, source: 'meta-harness' }, config: on, now }).status).toBe('skipped');
     const started = { status: 'dispatched', at: new Date(now - 60_000).toISOString() };
     expect(decide({ alert, config: on, record: started, now }).status).toBe('duplicate');
-    expect(decide({ alert, config: on, record: { ...started, at: new Date(now - 7 * 3600_000).toISOString() }, now }).status).toBe('dispatching');
-    // A start that failed does not hold the cooldown: the next alert for the condition tries again.
-    expect(decide({ alert, config: on, record: { ...started, status: 'failed' }, now }).status).toBe('dispatching');
+    expect(decide({ alert, config: on, record: { ...started, at: new Date(now - 7 * 3600_000).toISOString() }, now }).status).toBe('duplicate');
+    expect(decide({ alert, config: on, record: { ...started, status: 'failed', attempts: 1 }, now }).status).toBe('duplicate');
+    expect(decide({ alert, config: on, record: { ...started, status: 'resolved', at: new Date(now - 7 * 3600_000).toISOString() }, now }).status).toBe('dispatching');
     const one = { ...started, status: 'dispatching' };
     expect(decide({ alert, config: on, rows: [one, started, { status: 'duplicate', at: started.at }], now }).status).toBe('dispatching');
     const rows = [one, started, one, started];
@@ -43,13 +43,11 @@ describe('responder decisions', () => {
     expect(decide({ alert, config: on, rows: rows.map((r) => ({ ...r, at: new Date(now - 2 * 3600_000).toISOString() })), now }).status).toBe('dispatching');
   });
 
-  it('retries a condition whose runner died before recording its outcome', async () => {
+  it('keeps expired dispatches tracked until the reconciler checks the job', async () => {
     const { decide, DISPATCH_LEASE_MS } = await import('./responder.mjs');
     // Inside the lease the runner may still be working, so the condition is not restarted.
     expect(decide({ alert, config: on, record: { status: 'dispatching', at: new Date(now - 60_000).toISOString() }, now }).status).toBe('duplicate');
-    // Past the lease the runner is dead, so the alert is unanswered and is tried again.
-    expect(decide({ alert, config: on, record: { status: 'dispatching', at: new Date(now - DISPATCH_LEASE_MS - 1000).toISOString() }, now }).status).toBe('dispatching');
-    // A dispatched run still holds its cooldown, whatever its age.
+    expect(decide({ alert, config: on, record: { status: 'dispatching', at: new Date(now - DISPATCH_LEASE_MS - 1000).toISOString() }, now }).status).toBe('duplicate');
     expect(decide({ alert, config: on, record: { status: 'dispatched', at: new Date(now - DISPATCH_LEASE_MS - 1000).toISOString() }, now }).status).toBe('duplicate');
   });
 
@@ -182,41 +180,137 @@ describe('send and runner', () => {
     expect(request.prompt).toContain('passing gate receipt for the exact release revision');
   });
 
-  it('a start that fails, or a job that dies at once, tells the operator once without a second agent', async () => {
-    const { respondToAlert, writeResponderConfig, recordPath, conditionKey, RESPONDER_SOURCE, decide, readResponderConfig, recordStore } = await import('./responder.mjs');
+  it('records failed launches for recovery and tries the next admitted harness after a confirmed startup failure', async () => {
+    const { respondToAlert, writeResponderConfig, recordPath, conditionKey, decide, readResponderConfig, recordStore } = await import('./responder.mjs');
     const { runResponse } = await import('./responder-run.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
     writeResponderConfig({ enabled: true });
     const file = recordPath(conditionKey(alert));
     await respondToAlert(alert, { spawn: fakeSpawn(), now });
-    const notify = vi.fn(async () => []);
-    const refused = harness({ route: { ok: true, selected: 'codex' }, dispatch: { ok: false, error: 'Included usage is exhausted' }, dispatchExit: 1 });
-    expect(await runResponse(file, { run: refused, notify, settleMs: 0 })).toMatchObject({ status: 'failed', error: 'Included usage is exhausted' });
-    expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify.mock.calls[0][0]).toMatchObject({ source: RESPONDER_SOURCE, respond: false });
-    expect(JSON.stringify(notify.mock.calls[0][0])).not.toContain('private detail');
-    // The failed start released the cooldown, so the next alert for the condition tries again.
-    expect(decide({ alert, config: readResponderConfig(), record: recordStore(conditionKey(alert)).read(null), now: now + 1000 }).status).toBe('dispatching');
-    await respondToAlert(alert, { spawn: fakeSpawn(), now: now + 1000 });
-    const died = harness({
-      route: { ok: true, selected: 'codex' }, dispatch: { ok: true, job: 'job-1', log: '/tmp/l' },
-      watch: { ok: true, status: { state: 'failed', result: { ok: false, error: 'must run inside a git repository' } } },
-    });
-    expect(await runResponse(file, { run: died, notify, settleMs: 0 })).toMatchObject({ status: 'failed', job: 'job-1', error: 'must run inside a git repository' });
-    // The first harness dies at its start, so the next ranked one is started instead.
-    await respondToAlert(alert, { spawn: fakeSpawn(), now: now + 1500 });
+    const refused = harness({ route: { ok: false, error: 'Included usage is exhausted' } });
+    expect(await runResponse(file, { run: refused, settleMs: 0, now: () => now })).toMatchObject({ status: 'failed', error: 'Included usage is exhausted' });
+    expect(decide({ alert, config: readResponderConfig(), record: recordStore(conditionKey(alert)).read(null), now: now + 1000 }).status).toBe('duplicate');
+    await reconcileResponses({ eventId: alert.eventId, spawn: fakeSpawn(), now: now + 1000 });
     const fallback = harness({
       route: { ok: true, selected: 'codex', candidates: [{ harness: 'codex' }, { harness: 'claude' }] },
       'dispatch:codex': { ok: true, job: 'job-c' }, 'dispatch:claude': { ok: true, job: 'job-k', log: '/tmp/k' },
       'watch:job-c': { ok: true, status: { state: 'failed', result: { error: 'model is not supported' } } },
       'watch:job-k': { ok: true, status: { state: 'running' } },
     });
-    expect(await runResponse(file, { run: fallback, notify, settleMs: 0 })).toMatchObject({
+    expect(await runResponse(file, { run: fallback, settleMs: 0 })).toMatchObject({
       status: 'dispatched', agent: 'claude', job: 'job-k', tried: [{ agent: 'codex', error: 'model is not supported' }],
     });
-    expect(notify).toHaveBeenCalledTimes(2);
-    writeResponderConfig({ cooldown_hours: 0.0001, max_per_hour: 20 });
-    const none = harness({ route: { ok: true, selected: null } });
-    await respondToAlert(alert, { spawn: fakeSpawn(), now: now + 2000 });
-    expect((await runResponse(file, { run: none, notify, settleMs: 0 })).error).toBe('Metaharness selected no harness for this alert');
+  });
+
+  it('persists the idempotent job before an ambiguous launch and avoids a second worker', async () => {
+    const { respondToAlert, writeResponderConfig, recordPath, recordStore, conditionKey } = await import('./responder.mjs');
+    const { runResponse } = await import('./responder-run.mjs');
+    writeResponderConfig({ enabled: true });
+    await respondToAlert(alert, { spawn: fakeSpawn(), now });
+    const key = conditionKey(alert);
+    const run = vi.fn((bin, args, options) => {
+      if (args[1] === 'route') return { status: 0, stdout: JSON.stringify({ ok: true, selected: 'codex', model: 'selected-model' }) };
+      const request = JSON.parse(options.input);
+      expect(request.model).toBe('selected-model');
+      expect(recordStore(key).read(null).job).toBe(`request-${request.backgroundKey}`);
+      return { error: { code: 'ETIMEDOUT' } };
+    });
+    expect(await runResponse(recordPath(key), { run, env: { TOTAL_RECALL_BIN: 'total-recall' }, settleMs: 0 }))
+      .toMatchObject({ status: 'dispatched', state: 'unconfirmed' });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('records a queued host-capacity hold even when Metaharness exits nonzero', async () => {
+    const { respondToAlert, writeResponderConfig, recordPath, conditionKey } = await import('./responder.mjs');
+    const { runResponse } = await import('./responder-run.mjs');
+    writeResponderConfig({ enabled: true });
+    await respondToAlert(alert, { now, spawn: fakeSpawn() });
+    const run = harness({
+      route: { ok: true, selected: 'codex', candidates: [{ harness: 'claude' }] },
+      dispatch: { ok: false, held: true, queued: true, job: 'queued-job' }, dispatchExit: 1,
+    });
+    expect(await runResponse(recordPath(conditionKey(alert)), { run, settleMs: 0 }))
+      .toMatchObject({ status: 'dispatched', job: 'queued-job', state: 'queued' });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('response reconciliation', () => {
+  it('checks a started job to terminal proof and retries a turn-limit failure under the original event', async () => {
+    const { respondToAlert, writeResponderConfig, recordStore, conditionKey } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    writeResponderConfig({ enabled: true });
+    const spawn = fakeSpawn();
+    await respondToAlert(alert, { now, spawn });
+    const write = fields => {
+      const store = recordStore(conditionKey(alert));
+      store.write({ ...store.read(null), ...fields });
+    };
+    write({ status: 'dispatched', job: 'old-job' });
+    const observe = vi.fn(() => ({ state: 'failed', terminal: true, ok: false, error: 'turn limit' }));
+    const dry = await reconcileResponses({ eventId: alert.eventId, dry: true, observe, now: now + 1000, spawn });
+    expect(dry.results[0]).toMatchObject({ job: 'old-job', status: 'retrying', error: 'turn limit' });
+    expect(spawn).toHaveBeenCalledTimes(1);
+    const recovered = await reconcileResponses({ eventId: alert.eventId, observe, now: now + 1000, spawn });
+    expect(recovered.results.at(-1)).toMatchObject({ status: 'dispatching', attempts: 2, event_id: alert.eventId, previous_job: 'old-job' });
+    expect(spawn).toHaveBeenCalledTimes(2);
+    write({ status: 'dispatched', job: 'new-job' });
+    observe.mockReturnValue({ state: 'finished', terminal: true, ok: true, structured: {
+      resolution: 'resolved', summary: 'The scheduler succeeded', evidence: ['owner receipt id'],
+    } });
+    const done = await reconcileResponses({ eventId: alert.eventId, observe, now: now + 2000, spawn });
+    expect(done.results[0]).toMatchObject({ status: 'resolved', job: 'new-job', resolution: { evidence: ['owner receipt id'] } });
+    expect(await respondToAlert(alert, { now: now + 8 * 3600_000, spawn })).toMatchObject({ status: 'duplicate' });
+  });
+
+  it('recovers an expired lease without a duplicate worker and replays the exact skipped pipeline failure', async () => {
+    const { respondToAlert, writeResponderConfig, DISPATCH_LEASE_MS, decide } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    const spawn = fakeSpawn();
+    writeResponderConfig({ enabled: true, skip_sources: ['meta-harness'] });
+    const skipped = { ...alert, title: 'Metaharness: pipeline failed', source: 'meta-harness', eventId: 'meta-harness-pipeline-thread-test' };
+    expect((await respondToAlert(skipped, { now, spawn })).status).toBe('skipped');
+    await respondToAlert(alert, { now, spawn });
+    writeResponderConfig({ skip_sources: [] });
+    const expired = await reconcileResponses({ eventId: alert.eventId, now: now + DISPATCH_LEASE_MS, spawn });
+    expect(expired.results.map(row => row.status)).toEqual(['retrying', 'dispatching']);
+    const replayed = await reconcileResponses({ eventId: skipped.eventId, now: now + DISPATCH_LEASE_MS + 1, spawn });
+    expect(replayed.results[0]).toMatchObject({ status: 'dispatching', event_id: skipped.eventId });
+    await reconcileResponses({ eventId: skipped.eventId, now: now + DISPATCH_LEASE_MS + 2, spawn });
+    expect(spawn).toHaveBeenCalledTimes(3);
+    expect(decide({ alert: { ...skipped, title: 'Metaharness Circuit Breaker Tripped' }, config: { ...on, skip_sources: [] }, now }).status).toBe('skipped');
+  });
+
+  it('does not resolve a successful job with no evidence or redispatch a held job', async () => {
+    const { respondToAlert, writeResponderConfig, recordStore, conditionKey } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    writeResponderConfig({ enabled: true });
+    const spawn = fakeSpawn();
+    await respondToAlert(alert, { now, spawn });
+    const file = recordStore(conditionKey(alert));
+    file.write({ ...file.read(null), status: 'dispatched', job: 'held-job' });
+    const hold = await reconcileResponses({ eventId: alert.eventId, observe: () => ({ state: 'queued' }), now: now + 24 * 3600_000, spawn });
+    expect(hold.results[0]).toMatchObject({ status: 'dispatched', observed_state: 'queued' });
+    expect(spawn).toHaveBeenCalledTimes(1);
+    const noEvidence = await reconcileResponses({ eventId: alert.eventId, dry: true,
+      observe: () => ({ terminal: true, ok: true, state: 'finished', structured: { resolution: 'resolved', summary: 'Done', evidence: [] } }),
+      now: now + 24 * 3600_000, spawn });
+    expect(noEvidence.results[0]).toMatchObject({ status: 'retrying', error: 'The job did not verify incident recovery' });
+  });
+
+  it('adopts an exact capacity hold from an older failed receipt without launching again', async () => {
+    const { respondToAlert, writeResponderConfig, recordStore, conditionKey } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    writeResponderConfig({ enabled: true });
+    const spawn = fakeSpawn();
+    const job = 'request-00000000000000000000000000000001';
+    await respondToAlert(alert, { now, spawn });
+    const file = recordStore(conditionKey(alert));
+    file.write({ ...file.read(null), status: 'failed', error: `Job ${job} is held for host capacity (load-per-core-limit).` });
+    const observe = vi.fn(() => ({ state: 'queued' }));
+    const response = await reconcileResponses({ eventId: alert.eventId, observe, now: now + 1000, spawn });
+    expect(response.results[0]).toMatchObject({ job, status: 'dispatched', state: 'queued' });
+    expect(observe).toHaveBeenCalledWith(job);
+    expect(spawn).toHaveBeenCalledTimes(1);
   });
 });

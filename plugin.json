@@ -2,7 +2,7 @@
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "operator-alerts",
   "name": "Operator Alerts",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours.",
   "author": "Total Recall",
   "license": "MIT",
@@ -75,6 +75,16 @@
         "description": "Configure Metaharness responses to failure alerts or read their receipts",
         "effect": "write",
         "output": "json"
+      },
+      {
+        "name": "responder-reconcile",
+        "description": "Verify alert response outcomes and recover failed or missed dispatches",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "eventId", "flag": "--event-id", "type": "string", "label": "Existing alert event ID" },
+          { "name": "dryRun", "flag": "--dry-run", "type": "boolean", "label": "Read current outcomes without changing response state" }
+        ]
       },
       {
         "name": "status",
@@ -188,6 +198,13 @@
       "command": "telegram-replies --json",
       "placement": "selected-node",
       "timeout_ms": 30000
+    },
+    {
+      "intent": "Verify operator alert responses and recover failed dispatches",
+      "schedule": "* * * * *",
+      "command": "responder-reconcile --json",
+      "placement": "per-node",
+      "timeout_ms": 60000
     }
   ],
   "ui": {
@@ -266,7 +283,10 @@
     "commands": [
       "total-recall ssss status",
       "total-recall auth session",
-      "total-recall auth secret"
+      "total-recall auth secret",
+      "total-recall meta-harness route",
+      "total-recall meta-harness dispatch",
+      "total-recall meta-harness watch"
     ],
     "owned": "Operator alert rules, delivery history, and multi-channel incident notification dispatch."
   },

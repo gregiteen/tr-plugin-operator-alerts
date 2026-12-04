@@ -84,19 +84,19 @@ Raw commands this plugin owns: `terminal-notifier` and `notify-send`.
 
 ## Alert responder
 
-When the responder is on, each delivered alert starts an agent through Metaharness to find the cause and fix it. The alert is delivered first; the agent start runs in a detached process and cannot delay or fail the send.
+When the responder is on, an actionable failure enters the response queue. Metaharness investigates the cause and records whether the repair was verified or needs operator action. Delivery and response have separate receipts.
 
 ```sh
 total-recall alerts responder enable        # off until you turn it on, per machine
 total-recall alerts responder               # settings and the last five decisions
 total-recall alerts responder log --limit 20
+total-recall alerts responder-reconcile --event-id ID --dry-run --json
+total-recall alerts responder-reconcile --event-id ID --json
 total-recall alerts responder set '{"workspace":"/path/to/workspace","max_per_hour":4,"cooldown_hours":6}'
 total-recall alerts send --title T --message M --no-respond   # deliver only
 ```
 
-- One agent per condition: alerts are grouped by source and title with numbers removed, and a condition starts at most one agent per `cooldown_hours` (default 6).
-- At most `max_per_hour` agent starts (default 4).
-- Alerts from sources in `skip_sources` (default `meta-harness`, which reports that agents cannot or must not run) and the responder's own alerts never start an agent.
-- The agent is told to treat the alert text as data, to fix only what is local and reversible, and to stop and report anything that needs a push, release, deploy, deletion, spend or credential change. It finishes with one "Alert handled" alert.
-- If no agent could be started, you get one "No agent started for" alert for that condition.
-- `--dry-run` prints what the responder would do on stderr and starts nothing.
+- A condition keeps one tracked response job. The cooldown applies after a verified resolution or an explicit block.
+- The Automations task checks terminal job receipts and recovers failed starts and expired dispatch leases. Capacity holds and active jobs keep their existing job IDs. Retries count toward the hourly admission limit. After three attempts, the responder records a block and sends one escalation.
+- Metaharness failures enter the queue. Capacity protection signals, configured `skip_sources`, and the responder's own alerts stay outside the response loop.
+- Exact-event recovery uses retained incident evidence and preserves the original event ID. `--dry-run` reads the current outcome without starting a job or changing response state.

@@ -10,6 +10,7 @@ const USAGE = `usage:
                                   [--severity info|high|critical] [--source S] [--failure] [--quiet-hours 22-7] [--config file] [--dry-run] [--no-respond] [--json]
   total-recall alerts responder [status|enable|disable|log [--limit N]]   agent started for each delivered alert
   total-recall alerts responder set <JSON>      workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd, allow_verified_deploys
+  total-recall alerts responder-reconcile [--event-id ID] [--dry-run] [--json]  verify response outcomes and recover missed alerts
   total-recall alerts test [--channels ...]     dry-run every configured channel
   total-recall alerts config                    show the merged config (secret names only)
   total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
@@ -91,6 +92,18 @@ async function execute(argv = []) {
   if (sub === 'telegram-replies') {
     if (args.slice(1).some(arg => arg !== '--json')) throw new Error('Unexpected Telegram reply arguments');
     const result = await pollTelegramReplies();
+    console.log(JSON.stringify(result));
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
+  if (sub === 'responder-reconcile') {
+    const options = args.slice(1);
+    if (options.some((arg, i) => !['--event-id', '--dry-run', '--json'].includes(arg) && options[i - 1] !== '--event-id')
+      || (options.includes('--event-id') && (typeof a['event-id'] !== 'string' || !/^[\w:.-]{1,256}$/.test(a['event-id'])))) {
+      throw new Error('Use responder-reconcile [--event-id ID] [--dry-run] [--json]');
+    }
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    const result = await reconcileResponses({ eventId: a['event-id'], dry: a.dry });
     console.log(JSON.stringify(result));
     if (!result.ok) process.exitCode = 1;
     return;

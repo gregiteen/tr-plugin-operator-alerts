@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — Architecture
 
+## Response completion and recovery (2026-12-04)
+
+Operator Alerts owns the durable condition record and append-only responder ledger. Metaharness owns execution, model selection, job identity and terminal receipts. Each launch reserves an idempotent Metaharness background key in the condition record before dispatch. The Automations task reconciles local response records and exact job receipts. It recovers missing launches after their leases expire and retries confirmed failures within policy. It leaves live or held jobs tracked and suppresses repeat alerts during active work. Exact historical replay restores retained responder evidence and consults any associated job before retrying.
+
 ## Failure ownership and release authority (2026-12-01)
 
 The delivery hook carries the caller's working directory into the responder. The detached runner resolves registered Git project roots through Total Recall. Scheduled incidents match the installed manifest task and its registered source checkout. A verified application root supplies context for a direct alert. A configured registered fallback supports diagnosis only. The runner records the chosen workspace and its resolution. Metaharness routes on fixed task text and receives bounded incident evidence through stdin. Its launch and watch receipts distinguish a live job, a terminal failure and an unconfirmed job.

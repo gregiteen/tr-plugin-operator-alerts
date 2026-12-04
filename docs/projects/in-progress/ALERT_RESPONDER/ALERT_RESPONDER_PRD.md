@@ -1,5 +1,11 @@
 # ALERT_RESPONDER — PRD
 
+## Response completion and recovery (2026-12-04)
+
+- Keep actionable incidents open until the job establishes recovery with evidence or records an explicit block for the operator. Treat a started job as in progress.
+- Recover timed-out launches, later job failures and stalled response records without requiring another notification. Keep live jobs, capacity holds, at-most-once launch identity and existing approval controls.
+- Accept actionable Metaharness failures while keeping responder-generated alerts and usage protection outside the response loop. Replay exact retained historical incidents without delivering them again.
+
 ## Failure ownership and release authority (2026-12-01)
 
 - Route delivered failure alerts from application brains and the default brain through the existing responder. Resolve a scheduled failure against the failed owner's declared task. Use a registered project context for application alerts. Escalate when a repair owner cannot be verified.
