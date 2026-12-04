@@ -19,9 +19,11 @@ Use the `operator-alerts` Total Recall plugin (`total-recall alerts`) instead of
 total-recall alerts --help
 total-recall alerts send  # Send an alert (--dry-run to resolve config without sending)
 total-recall alerts test  # Dry-run every configured channel
-total-recall alerts config  # Read merged settings or save channel settings through SSSS
+total-recall alerts config  # Read merged settings
+total-recall alerts config-set <channel> '<JSON>'  # Save channel settings through SSSS
 total-recall alerts log  # Recent sends from the ledger
 total-recall alerts status [--plugin ID]  # Read configured routes and redacted receipts by owner
+total-recall alerts reconcile --event-id ID --channel ROUTE [--source S] --json  # Repair a receipt or inspect an uncertain submission
 total-recall alerts push-key --server ORIGIN --credential AUTH_NAME --json
 total-recall alerts push-subscribe --server ORIGIN --credential AUTH_NAME --json  # Subscription JSON on stdin
 total-recall alerts push-unsubscribe --server ORIGIN --credential AUTH_NAME --id ID --json
@@ -40,7 +42,7 @@ An alert is dispatched to every configured channel (OS notification, Telegram an
 
 ### Web Push
 
-Use a paired credential that Auth binds to a device with `plugins:run`. Pass its Auth reference as `--credential`. The three CLI operations call the same device-bound routes as the browser panels. Enable the `webpush` channel with an exact HTTPS push-origin allowlist and an HTTPS notification destination. Resolve VAPID configuration through Auth. A dry run checks routing settings. A live send validates the signing key, encrypts the payload, and removes expired subscriptions. If the signing key changes, enroll again with the new public key.
+Use a paired credential that Auth binds to a device with `plugins:run`. Pass its Auth reference as `--credential`. The three CLI operations call the same device-bound routes as the browser panels. Enable the `webpush` channel with an exact HTTPS push-origin allowlist and an HTTPS notification destination. Resolve VAPID configuration through Auth. A dry run checks routing settings, signing credentials, and authorized subscriptions without sending a notification. If the signing key changes, enroll again with the new public key.
 
 ## Owned Raw Commands
 

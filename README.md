@@ -4,8 +4,8 @@
 
 Operator alerts from agents, scripts and scheduled tasks.
 
-**Channels:** `os` (terminal-notifier, osascript, notify-send), `email`
-(SMTP2GO), `sms` (Telnyx), `telegram` (Bot API), `webhook`, `github`. `slack` and `discord` require an Auth-backed webhook URL reference. Unsupported channels return a failed result.
+**Channels:** `os` (terminal-notifier 3 or later on Mac, notify-send on Linux), `email`
+(SMTP2GO), `sms` (Telnyx), `telegram` (Bot API), `webhook`, `github`, and `webpush`. `slack` and `discord` require an Auth-backed URL for the provider's incoming webhook. Unsupported channels return a failed result.
 
 **Config** (later wins): native host settings,
 `<repo>/.agent/notify.json`, `--config <file>`.
@@ -20,8 +20,7 @@ Operator alerts from agents, scripts and scheduled tasks.
 `*_secret` values are references resolved through `total-recall auth secret`.
 `to` is a literal or `secret:NAME`.
 
-**Commands** are `alerts send|test|config|log|status`. `status: accepted` means the
-provider accepted the request. Each supplied `--event-id` is reserved per channel before delivery. An uncertain submission remains pending for reconciliation. `alerts send --json` emits one receipt per channel and `alerts log --json` returns an array. `TR_NOTIFY_HOME` controls the logical native state location.
+Use `alerts config` to read merged settings and `alerts config-set <channel> '<JSON>'` to save a channel. `alerts send --json` emits one result per channel and `alerts log --json` returns an array. `TR_NOTIFY_HOME` controls the logical native state location.
 
 **Network access in current adapters:** api.smtp2go.com, api.telnyx.com, api.github.com, and configured generic/Slack/Discord webhook endpoints.
 
@@ -30,11 +29,15 @@ provider accepted the request. Each supplied `--event-id` is reserved per channe
 
 Use `total-recall alerts`. `alerts test` is a dry run. Provider acceptance and recipient delivery are separate results. Current backend requirements and test evidence are in the owner project. [Owner audit](docs/projects/in-progress/OPERATOR_ALERTS_CARD/OPERATOR_ALERTS_CARD_AUDIT.md#2026-11-05-capability-audit) · [Readiness tracker](docs/projects/in-progress/OPERATOR_ALERTS_CARD/OPERATOR_ALERTS_CARD_PROJECT_TRACKER.md#cli-and-backend-gate-before-final-card-acceptance).
 
-Config, reservations, ledger and history use the native state bridge. Provider delivery verification and recovery from an ambiguous submission remain open.
+A dry check verifies the local sender, Auth references and route settings without submitting. When no routes are configured, `alerts test` returns an error and Dispatch Watch shows an empty route list.
+
+The generic webhook uses a successful HTTPS status as its submission acknowledgement. Other provider adapters check the response fields required for their own acceptance contract.
+
+Before submitting an alert with an event ID, Alerts saves a reservation for its source, event ID, and channel. An accepted result records provider or desktop sender acceptance. Unknown or partially accepted submissions remain blocked. Use `alerts reconcile --source SOURCE --event-id EVENT --channel ROUTE --json` to inspect a reservation and restore any missing ledger row. When provider records establish an outcome, add `--outcome accepted|rejected --evidence REF` with a private opaque reference. Optionally record `--provider-id ID` with acceptance. Only a confirmed rejection permits another explicit submission. Recipient delivery requires separate evidence.
 
 ## Web Push for paired devices
 
-Configure the channel with `total-recall alerts config set webpush '<JSON>'`. Set `endpoint_origins` to the exact HTTPS origins issued by your supported browsers' push services. Set `navigate` to the HTTPS address that a notification should open. Store the matching P-256 VAPID public and private keys and contact URI with `total-recall auth secret set NAME --stdin`, using `OPERATOR_ALERTS_PUSH_PUBLIC_KEY`, `OPERATOR_ALERTS_PUSH_PRIVATE_KEY`, and `OPERATOR_ALERTS_PUSH_CONTACT`. The host loads the key pair at startup. After a key rotation, devices must enroll with the new public key.
+Configure the channel with `total-recall alerts config-set webpush '<JSON>'`. Set `endpoint_origins` to the exact HTTPS origins issued by your supported browsers' push services. Set `navigate` to the HTTPS address that a notification should open. Store the matching P-256 VAPID public and private keys and contact URI with `total-recall auth secret set NAME --stdin`, using `OPERATOR_ALERTS_PUSH_PUBLIC_KEY`, `OPERATOR_ALERTS_PUSH_PRIVATE_KEY`, and `OPERATOR_ALERTS_PUSH_CONTACT`. After a key rotation, devices must enroll with the new public key.
 
 Use the notification page blocks from the paired browser, or use the CLI with an Auth reference to a paired device credential and the server origin.
 

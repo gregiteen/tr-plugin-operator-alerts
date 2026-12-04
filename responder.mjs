@@ -53,10 +53,10 @@ export function validateResponderConfig(value) {
 }
 
 export function readResponderConfig() { return validateResponderConfig(store('responder.json').read({})); }
-export function writeResponderConfig(patch) {
+export async function writeResponderConfig(patch) {
   const file = store('responder.json');
   const next = validateResponderConfig({ ...file.read({}), ...patch });
-  file.write(next);
+  await file.writeInProcess(next);
   return next;
 }
 export function readResponderLog() {

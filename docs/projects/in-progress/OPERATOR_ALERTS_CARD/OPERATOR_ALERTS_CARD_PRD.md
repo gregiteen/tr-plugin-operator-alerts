@@ -53,6 +53,16 @@ The owner capability must work through the installed CLI before final card accep
 
 Evidence and remaining scope are recorded in the [capability audit](OPERATOR_ALERTS_CARD_AUDIT.md#2026-11-05-capability-audit).
 
+An empty `alerts test` must return a structured failure. Status and Home must show no configured routes and no checks. Named checks must distinguish unsupported routes, unconfigured routes and failed local validation. A successful local check exercises the Auth and destination prerequisites without external submission. Preserve the default Desktop fallback for sends. Expose a read-only config command and a separate terminal mutation.
+
+Keep definitive rejection, uncertain submission and provider acceptance distinct. Acceptance and local sender exit do not establish recipient delivery. Make an interrupted attempt visible for review. Require an operator-supplied evidence reference before recording acceptance or confirmed non-acceptance. Reconciliation must repair missing receipts without contacting a provider or silently replaying.
+
+A supplied configuration path must resolve and parse before a route check or send. Missing optional project configuration is valid. Web Push acceptance requires the service's message-resource acknowledgement, which remains private.
+
+An installed dry check must use the host's native Auth boundary. Preserve app-specific key selection and project audit attribution. Keep credentials out of CLI readiness results for the Home and off the request path's process arguments and output.
+
+Telegram replies, receipt acknowledgement, Web Push enrollment and responder settings retain their existing effects and results within the configured gate limits.
+
 ## Native Home and generative UI
 
 The Dispatch Watch Home shows configured route names and recent safe receipt states. A separate operator action runs a local dry run of the configured routes. Display empty, failed and unknown states as returned by the owner.

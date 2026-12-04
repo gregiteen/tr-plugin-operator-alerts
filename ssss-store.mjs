@@ -19,8 +19,8 @@ export class PluginStateStore extends NativePluginStateStore {
     return this.#mutate({ action: 'write', value, expectedVersion: this.version });
   }
 
-  async appendInProcess(value) {
-    return this.#mutate({ action: 'append', value });
+  async appendInProcess(value, { idempotencyKey } = {}) {
+    return this.#mutate({ action: 'append', value, idempotencyKey });
   }
 
   async #mutate(change) {

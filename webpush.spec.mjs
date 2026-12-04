@@ -123,7 +123,7 @@ describe('device-bound Web Push HTTP and CLI', () => {
   it('refuses missing credentials, unpaired keys and missing scopes on all three routes', async () => {
     const { request } = await serve();
     const { subscription } = browser('refused');
-    const { id } = store.register('first-device', subscription, origins, keys.publicKey);
+    const { id } = await store.register('first-device', subscription, origins, keys.publicKey);
     for (const [route, method, body] of [
       ['key', 'GET'], ['subscriptions', 'POST', subscription], [`subscriptions/${id}`, 'DELETE'],
     ]) {
@@ -159,7 +159,7 @@ describe('device-bound Web Push HTTP and CLI', () => {
   it('refuses enrollment when keys are unavailable and allows the owner to remove an existing subscription', async () => {
     const { request } = await serve({ withKeys: false });
     const { subscription } = browser('existing');
-    const { id } = store.register('first-device', subscription, origins, keys.publicKey);
+    const { id } = await store.register('first-device', subscription, origins, keys.publicKey);
     expect((await request('key', 'GET', 'first')).status).toBe(503);
     expect((await request('subscriptions', 'POST', 'first', subscription)).status).toBe(503);
     expect((await request(`subscriptions/${id}`, 'DELETE', 'first')).status).toBe(200);
@@ -180,14 +180,14 @@ describe('device-bound Web Push HTTP and CLI', () => {
 describe('Web Push gateway', () => {
   const alert = { title: 'Build ready', message: 'Open the report.' };
 
-  function enroll(name) {
+  async function enroll(name) {
     const client = browser(name);
-    store.register('first-device', client.subscription, origins, keys.publicKey);
+    await store.register('first-device', client.subscription, origins, keys.publicKey);
     return client;
   }
 
   it('submits RFC-encrypted declarative notification data and a verified origin-bound authorization', async () => {
-    const { privateKey, authSecret, subscription } = enroll('active');
+    const { privateKey, authSecret, subscription } = await enroll('active');
     const fetchPush = vi.fn(async (url, options) => {
       expect(url).toBe(subscription.endpoint);
       expect(options.method).toBe('POST');
@@ -206,25 +206,32 @@ describe('Web Push gateway', () => {
       expect(JSON.parse(ece.decrypt(options.body, { version: 'aes128gcm', privateKey, authSecret }))).toEqual({
         web_push: 8030, notification: { title: alert.title, body: alert.message, navigate: config.navigate },
       });
-      return new Response(null, { status: 201 });
+      return new Response(null, { status: 201, headers: { Location: '/message/private-receipt' } });
     });
-    expect(await sendWebPush(alert, config, {}, { store, authority, fetchPush })).toMatchObject({ accepted: true, delivered: 1 });
+    const receipt = await sendWebPush(alert, config, {}, { store, authority, fetchPush });
+    expect(receipt).toMatchObject({ accepted: true, accepted_count: 1 });
+    expect(JSON.stringify(receipt)).not.toContain('private-receipt');
     expect(readSecret.mock.calls.map(([name]) => name)).toEqual(Object.values(VAPID_SECRET));
   });
 
   it('removes 404 and 410 subscriptions, preserves other failures and excludes service details from results', async () => {
-    for (const name of ['404', '410', '429', '201']) enroll(name);
-    const fetchPush = vi.fn(async url => new Response('private service response', { status: Number(new URL(url).pathname.slice(1)) }));
+    for (const name of ['404', '410', '429', '201']) await enroll(name);
+    const fetchPush = vi.fn(async url => {
+      const status = Number(new URL(url).pathname.slice(1));
+      const headers = status === 201 ? { Location: `${gatewayOrigin}/message/private-receipt` } : {};
+      return new Response('private service response', { status, headers });
+    });
     const receipt = await sendWebPush(alert, config, {}, { store, authority, fetchPush });
-    expect(receipt).toEqual({ status: 'failed', accepted: true, delivered: 1, failed: 1, removed: 2, error: 'Some Web Push deliveries failed.' });
+    expect(receipt).toEqual({ status: 'failed', accepted: true, accepted_count: 1, failed: 1, removed: 2,
+      outcome: 'partial', error: 'Some Web Push submissions failed or could not be verified.' });
     expect(store.list().map(row => row.endpoint)).toEqual([`${gatewayOrigin}/429`, `${gatewayOrigin}/201`]);
   });
 
   it('retains a re-enrolled subscription when the old request returns gone', async () => {
-    const { subscription } = enroll('renewed');
+    const { subscription } = await enroll('renewed');
     const previous = store.list()[0];
     const fetchPush = vi.fn(async () => {
-      store.register(previous.device_id, subscription, origins, keys.publicKey);
+      await store.register(previous.device_id, subscription, origins, keys.publicKey);
       return new Response(null, { status: 410 });
     });
     expect(await sendWebPush(alert, config, {}, { store, authority, fetchPush })).toMatchObject({ accepted: false, removed: 0 });
@@ -232,11 +239,12 @@ describe('Web Push gateway', () => {
   });
 
   it('keeps dry runs offline and refuses missing Auth credentials, changed origins and oversized alerts', async () => {
-    enroll('active');
+    await enroll('active');
     const fetchPush = vi.fn();
     expect(await sendWebPush(alert, config, { dry: true }, { store, authority, fetchPush })).toEqual({ dry: true });
-    expect(readSecret).not.toHaveBeenCalled();
+    expect(readSecret.mock.calls.map(([name]) => name)).toEqual(Object.values(VAPID_SECRET));
     const emptyAuth = () => ({ ...authority(), readSecret: () => '' });
+    await expect(sendWebPush(alert, config, { dry: true }, { store, authority: emptyAuth, fetchPush })).rejects.toThrow('credentials are missing or invalid');
     await expect(sendWebPush(alert, config, {}, { store, authority: emptyAuth, fetchPush })).rejects.toThrow('credentials are missing or invalid');
     await expect(loadPushKeys(name => name === VAPID_SECRET.privateKey ? randomBytes(32).toString('base64url') : readSecret(name))).rejects.toThrow('credentials are missing or invalid');
     await expect(sendWebPush({ ...alert, message: 'á'.repeat(3000) }, config, {}, { store, authority, fetchPush })).rejects.toThrow('too large');
@@ -245,8 +253,28 @@ describe('Web Push gateway', () => {
     expect(store.list()).toHaveLength(1);
   });
 
+  it('does not count an undocumented HTTP 200 as Web Push acceptance', async () => {
+    await enroll('active');
+    const fetchPush = vi.fn(async () => new Response('unexpected acknowledgement'));
+    expect(await sendWebPush(alert, config, {}, { store, authority, fetchPush })).toMatchObject({
+      status: 'failed', outcome: 'unknown', accepted: false, accepted_count: 0,
+    });
+    expect(fetchPush).toHaveBeenCalledOnce();
+  });
+
+  it.each([undefined, 'http://example.test/message', 'https://user:pass@example.test/message', 'https://[invalid'])
+    ('keeps a 201 with an unusable message location uncertain (%s)', async location => {
+      await enroll('active');
+      const headers = location === undefined ? {} : { Location: location };
+      const fetchPush = vi.fn(async () => new Response(null, { status: 201, headers }));
+      expect(await sendWebPush(alert, config, {}, { store, authority, fetchPush })).toMatchObject({
+        status: 'failed', outcome: 'unknown', accepted: false, accepted_count: 0,
+      });
+      expect(fetchPush).toHaveBeenCalledOnce();
+    });
+
   it('refuses delivery after the paired device loses authorization', async () => {
-    enroll('revoked-device');
+    await enroll('revoked-device');
     const fetchPush = vi.fn();
     const revokedAuth = () => ({ ...authority(), activeDevices: () => new Set() });
     expect(await sendWebPush(alert, config, {}, { store, authority: revokedAuth, fetchPush })).toMatchObject({ accepted: false, failed: 1 });

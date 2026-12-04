@@ -11,8 +11,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { readAuthSecret } from './auth-client.mjs';
+import { readAuthSecret, readHostedAuthSecret, isAuthReference } from './auth-client.mjs';
 import { PluginStateStore, listPluginStates, globalPluginsDir } from './ssss-store.mjs';
+import { dispatchJournal } from './dispatch-journal.mjs';
+import { pushSettings } from './push-subscriptions.mjs';
 
 const run = promisify(execFile);
 const HOME_DIR = process.env.TR_NOTIFY_HOME || path.join(os.homedir(), '.total-recall', 'notifications');
@@ -20,6 +22,7 @@ const LEDGER = path.join(HOME_DIR, 'sent.jsonl');
 const ledger = new PluginStateStore(LEDGER, 'operator-alerts');
 const settings = new PluginStateStore(path.join(HOME_DIR, 'config.json'), 'operator-alerts');
 const history = new PluginStateStore(path.join(HOME_DIR, 'notification-history.jsonl'), 'operator-alerts');
+const journal = dispatchJournal(HOME_DIR, ledger, readNotificationLedger);
 const DECISION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const privateTelegramId = value => /^[1-9][0-9]{0,15}$/.test(String(value));
 const ownerId = value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value) ? value : null;
@@ -30,12 +33,12 @@ const incidentStore = (id, directory = incidentDirectory) =>
 const decisionStore = chat => new PluginStateStore(path.join(HOME_DIR, `telegram-decisions-${crypto.createHash('sha256').update(chat).digest('hex')}.json`), 'operator-alerts');
 const emptyDecisions = () => ({ offset: 0, messages: {}, pending: {} });
 
-function updateDecisions(chat, change) {
+async function updateDecisions(chat, change) {
   for (let attempt = 0; attempt < 8; attempt++) {
     const store = decisionStore(chat);
     const state = store.read(emptyDecisions());
     const result = change(state);
-    try { store.write(state); return result; }
+    try { await store.writeInProcess(state); return result; }
     catch (error) { if (!error.message.includes('version conflict') || attempt === 7) throw error; }
   }
 }
@@ -171,32 +174,44 @@ function isUsageSignal(source, eventId, title) {
 function validateSettings(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Notification configuration must be an object');
   for (const [channel, cfg] of Object.entries(value)) {
-    if ((!Object.hasOwn(ADAPTERS, channel) && channel !== 'expo') || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('Invalid notification channel configuration');
+    if (!ownerId(channel) || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('Invalid notification channel configuration');
     if (channel === 'webpush' && Object.keys(cfg).some(key => !['endpoint_origins', 'navigate'].includes(key))) {
       throw new Error('Web Push configuration accepts only endpoint_origins and navigate. Store credentials in Auth.');
     }
     for (const [key, item] of Object.entries(cfg)) {
       if (['key', 'token', 'password', 'api_key', 'url'].includes(key)) throw new Error('Store credentials and private webhook URLs through auth and reference their secret names');
-      if (key.endsWith('_secret') && (typeof item !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(item))) throw new Error('Invalid auth credential reference');
+      if (key.endsWith('_secret') && !isAuthReference(item)) throw new Error('Invalid auth credential reference');
+      if (typeof item === 'string' && item.startsWith('secret:') && !isAuthReference(item.slice(7))) throw new Error('Invalid auth credential reference');
     }
   }
   return value;
 }
-export function setNotificationChannel(channel, config) {
-  const current = settings.read({});
-  const updated = validateSettings({ ...current, [channel]: config });
-  settings.write(updated); return updated;
+export async function setNotificationChannel(channel, config) {
+  if (!Object.hasOwn(ADAPTERS, channel)) throw new Error('Notification channel is unavailable');
+  validateSettings({ [channel]: config });
+  if (Object.keys(config).some(field => !CONFIG_FIELDS[channel].includes(field))) throw new Error('Unsupported notification setting');
+  if (channel === 'webpush') pushSettings(config);
+  for (let attempt = 0; ; attempt++) {
+    const store = new PluginStateStore(settings.file, 'operator-alerts');
+    const updated = validateSettings({ ...store.read({}), [channel]: config });
+    try { await store.writeInProcess(updated); return updated; }
+    catch (error) { if (attempt === 7 || !error.message.includes('version conflict')) throw error; }
+  }
 }
 
-function readJson(p) {
-  try { return validateSettings(JSON.parse(fs.readFileSync(p, 'utf8'))); }
-  catch (error) { if (error.code === 'ENOENT') return {}; throw new Error(`Notification configuration is unreadable: ${p}`, { cause: error }); }
+function readJson(file, { optional = false } = {}) {
+  try {
+    return validateSettings(JSON.parse(fs.readFileSync(file, 'utf8')));
+  } catch (error) {
+    if (optional && error.code === 'ENOENT') return {};
+    throw new Error(`Notification configuration is unreadable: ${file}`, { cause: error });
+  }
 }
 
 export function loadConfig(cwd = process.cwd(), explicit = null) {
   const layers = [
     validateSettings(settings.read({})),
-    readJson(path.join(cwd, '.agent', 'notify.json')),
+    readJson(path.join(cwd, '.agent', 'notify.json'), { optional: true }),
     explicit ? readJson(explicit) : {},
   ];
   const out = {};
@@ -206,53 +221,112 @@ export function loadConfig(cwd = process.cwd(), explicit = null) {
   return out;
 }
 
-async function secret(name, cwd) {
-  if (!name) return null;
-  return readAuthSecret(name);
+function credentialReader(cwd) {
+  const readSecret = process.env.TR_PACKAGE_ROOT ? readHostedAuthSecret : readAuthSecret;
+  const resolved = new Map();
+  return async name => {
+    if (!name) return null;
+    if (!isAuthReference(name)) throw new Error('Invalid Auth credential reference');
+    if (!resolved.has(name)) resolved.set(name, Promise.resolve().then(() => readSecret(name, { cwd })));
+    try { return await resolved.get(name); }
+    catch { throw new Error('Auth credential read failed'); }
+  };
 }
 
 /** A recipient is a literal (contains @ or starts with +) or `secret:NAME`. */
-async function recipient(spec, cwd) {
+async function recipient(spec, secret) {
   if (!spec) return null;
-  if (spec.startsWith('secret:')) return secret(spec.slice(7), cwd);
+  if (typeof spec !== 'string') throw new Error('Notification destination must be a string');
+  if (spec.startsWith('secret:')) return secret(spec.slice(7));
   return spec;
 }
 
-async function need(cfg, field, cwd, channel) {
-  const v = field.endsWith('_secret') ? await secret(cfg[field], cwd) : await recipient(cfg[field], cwd);
-  if (!v) throw new Error(`${channel}: missing ${field} (set it in notify.json or via flags)`);
+async function need(cfg, field, secret, channel) {
+  const v = field.endsWith('_secret') ? await secret(cfg[field]) : await recipient(cfg[field], secret);
+  if (typeof v !== 'string' || !v.trim()) throw new Error(`${channel}: missing ${field}`);
+  if (/[\x00-\x1f\x7f]/.test(v)) throw new Error(`${channel}: invalid ${field}`);
   return v;
 }
 
+const CONFIG_FIELDS = {
+  os: [], email: ['to', 'from', 'key_secret'], sms: ['to', 'from', 'key_secret', 'messaging_profile_id'],
+  slack: ['url_secret'], discord: ['url_secret'], webhook: ['url_secret'],
+  telegram: ['to', 'key_secret', 'silent', 'parse_mode'], github: ['repo', 'key_secret', 'labels'],
+  webpush: ['endpoint_origins', 'navigate'],
+};
+const emailAddress = /^[^\s<>@,]+@[^\s<>@,]+$/;
+function validMailbox(value) {
+  const displayAddress = /^[^<>,]+ <([^<>]+)>$/.exec(value);
+  return emailAddress.test(displayAddress?.[1] ?? value);
+}
+const phoneNumber = /^(?:\+[1-9]\d{1,14}|\d{3,8})$/;
+const telegramChat = /^(?:-?[1-9]\d{0,15}|@[a-zA-Z][a-zA-Z0-9_]{4,31})$/;
+const validProviderId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,256}$/.test(value);
+const validRequestId = value => typeof value === 'string' && /^[a-zA-Z0-9_:-]{1,256}$/.test(value);
+const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
+const definiteHttpRejection = status => status >= 400 && status < 500 && ![408, 409].includes(status);
+function rejectSubmission(ctx, message) {
+  ctx.rejected = true;
+  throw new Error(message);
+}
+
+async function webhookDestination(channel, cfg, secret) {
+  const value = await need(cfg, 'url_secret', secret, channel);
+  try {
+    const url = new URL(value);
+    if (!/^https:\/\/[^/\\?#\s]/i.test(value) || url.username || url.password || url.hash || value.includes('\\')) throw new Error();
+    if (channel === 'slack' && (!['https://hooks.slack.com', 'https://hooks.slack-gov.com'].includes(url.origin) ||
+        !/^\/services\/[\w-]+\/[\w-]+\/[\w-]+$/.test(url.pathname))) throw new Error();
+    if (channel === 'discord' && (!['https://discord.com', 'https://discordapp.com'].includes(url.origin) ||
+        !/^\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+$/.test(url.pathname))) throw new Error();
+    return url;
+  } catch { throw new Error(`${channel}: invalid HTTPS webhook destination`); }
+}
+
+async function telegramToken(cfg, secret) {
+  const token = await need(cfg, 'key_secret', secret, 'telegram');
+  if (!/^\d+:[a-zA-Z0-9_-]+$/.test(token)) throw new Error('Telegram: invalid Auth bot credential');
+  return token;
+}
+
 async function post(url, body, headers, ctx) {
-  const destination = new URL(url);
-  if (destination.protocol !== 'https:' || destination.username || destination.password) throw new Error('An HTTPS notification endpoint is required');
   ctx.attempted = true;
-  const res = await fetch(destination.href, {
+  const res = await fetch(String(url), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...headers },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10000),
     redirect: 'error',
-  });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`Notification endpoint rejected the request (HTTP ${res.status})`);
-  try { return JSON.parse(text); } catch { return { raw: text }; }
+  }).catch(() => { throw new Error('Notification endpoint did not confirm the request'); });
+  const requestId = res.headers.get('x-github-request-id') || res.headers.get('x-request-id');
+  if (validRequestId(requestId)) ctx.requestId = requestId;
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    if (definiteHttpRejection(res.status)) rejectSubmission(ctx, `Notification endpoint rejected the request (HTTP ${res.status})`);
+    throw new Error(`Notification endpoint did not confirm the request (HTTP ${res.status})`);
+  }
+  return res;
+}
+
+async function providerJson(response) {
+  try { return await response.json(); }
+  catch { throw new Error('Notification endpoint returned an invalid acknowledgement'); }
 }
 
 export async function pollTelegramReplies({ config = loadConfig(), now = Date.now(), respond } = {}) {
   if (!config.telegram) return { ok: true, status: 'unconfigured' };
-  const chat = String(await need(config.telegram, 'to', process.cwd(), 'telegram'));
+  const secret = credentialReader(process.cwd());
+  const chat = await need(config.telegram, 'to', secret, 'telegram');
   if (!privateTelegramId(chat)) throw new Error('Telegram decisions require a configured private operator chat');
   const initial = decisionStore(chat).read(emptyDecisions());
   if (!Object.values(initial.messages).some(item => item.expiresAt > now) && !Object.keys(initial.pending).length) {
     return { ok: true, status: 'idle' };
   }
-  const token = await need(config.telegram, 'key_secret', process.cwd(), 'telegram');
-  const response = await post(`https://api.telegram.org/bot${token}/getUpdates`,
-    { offset: initial.offset, timeout: 0, allowed_updates: ['message'], limit: 25 }, {}, {});
+  const token = await telegramToken(config.telegram, secret);
+  const response = await providerJson(await post(`https://api.telegram.org/bot${token}/getUpdates`,
+    { offset: initial.offset, timeout: 0, allowed_updates: ['message'], limit: 25 }, {}, {}));
   if (response?.ok !== true || !Array.isArray(response.result)) throw new Error('Telegram reply intake could not be verified');
-  const received = updateDecisions(chat, state => {
+  const received = await updateDecisions(chat, state => {
     for (const [id, item] of Object.entries(state.messages)) if (item.expiresAt <= now) delete state.messages[id];
     let accepted = 0;
     for (const update of [...response.result].sort((a, b) => a.update_id - b.update_id)) {
@@ -276,10 +350,10 @@ export async function pollTelegramReplies({ config = loadConfig(), now = Date.no
   respond ??= (await import('./responder.mjs')).respondToAlert;
   const handoff = await respond(incident);
   if (handoff.status === 'dispatched' || handoff.terminal) {
-    updateDecisions(chat, state => { delete state.pending[id]; });
+    await updateDecisions(chat, state => { delete state.pending[id]; });
     return { ok: !handoff.terminal, status: handoff.terminal ? 'failed' : 'routed', received };
   }
-  updateDecisions(chat, state => {
+  await updateDecisions(chat, state => {
     if (state.pending[id]) state.pending[id].retryAt = handoff.retryAt || now + 60_000;
   });
   return { ok: true, status: 'queued', received, reason: handoff.status };
@@ -308,54 +382,76 @@ async function resolveTerminalNotifier() {
 
 const ADAPTERS = {
   async os({ title, message, incidentId }, cfg, ctx) {
-    if (ctx.dry) return { dry: true };
     if (process.platform === 'darwin') {
-      const incidentUrl = macIncidentUrl(incidentId);
       const binary = await resolveTerminalNotifier();
+      if (ctx.dry) {
+        try { await run(binary, ['-diagnose'], { timeout: 10000 }); }
+        catch { throw new Error('Desktop notification authorization could not be verified'); }
+        return { dry: true };
+      }
+      const incidentUrl = macIncidentUrl(incidentId);
       ctx.attempted = true;
       try { await run(binary, ['-title', title, '-message', message, '-open', incidentUrl, '-group', `operator-alert-${incidentId}`]); }
       catch (error) {
-        if ([2, 3, 5].includes(Number(error.code))) ctx.attempted = false;
-        throw error;
+        if ([2, 3, 5].includes(Number(error.code))) rejectSubmission(ctx, 'The desktop sender rejected the notification');
+        throw new Error('The desktop sender did not confirm the notification');
       }
-    } else {
+    } else if (process.platform === 'linux') {
+      const sender = (process.env.PATH || '').split(path.delimiter).filter(Boolean).map(dir => path.join(dir, 'notify-send')).find(binary => {
+        try { fs.accessSync(binary, fs.constants.X_OK); return true; } catch { return false; }
+      });
+      if (!sender) throw new Error('Desktop notification sender is unavailable');
+      if (ctx.dry) return { dry: true };
       ctx.attempted = true;
-      await run('notify-send', [title, message]);
-    }
+      await run(sender, ['--', title, message]).catch(() => { throw new Error('The desktop sender did not confirm the notification'); });
+    } else throw new Error('Desktop notifications are unavailable on this platform');
     return { accepted: true };
   },
 
   // SMTP2GO
   async email({ title, message }, cfg, ctx) {
-    const to = await need(cfg, 'to', ctx.cwd, 'email');
-    const sender = cfg.from;
-    if (!sender) throw new Error('email: missing from (a verified SMTP2GO sender)');
+    const to = await need(cfg, 'to', ctx.secret, 'email');
+    const sender = await need(cfg, 'from', ctx.secret, 'email');
+    if (!validMailbox(to) || !validMailbox(sender)) throw new Error('email: invalid sender or recipient address');
+    const key = await need(cfg, 'key_secret', ctx.secret, 'email');
     if (ctx.dry) return { dry: true, to, sender };
-    const key = await need(cfg, 'key_secret', ctx.cwd, 'email');
-    const r = await post('https://api.smtp2go.com/v3/email/send', {
+    const response = await post('https://api.smtp2go.com/v3/email/send', {
       to: [to], sender, subject: title, text_body: message,
     }, { 'X-Smtp2go-Api-Key': key }, ctx);
-    if (!Number.isInteger(r?.data?.succeeded) || r.data.succeeded < 1 || !r.data.email_id) throw new Error('Email acceptance could not be verified');
+    const r = await providerJson(response);
+    if (validRequestId(r?.request_id)) ctx.requestId = r.request_id;
+    if (r?.data?.succeeded === 0 && r.data.failed === 1 && !r.data.email_id) rejectSubmission(ctx, 'Email provider rejected the request');
+    if (response.status !== 200 || r?.data?.succeeded !== 1 || (r.data.failed !== undefined && r.data.failed !== 0) ||
+        r.data.error || r.error ||
+        (r.data.failures !== undefined && (!Array.isArray(r.data.failures) || r.data.failures.length)) ||
+        !validProviderId(r.data.email_id)) throw new Error('Email acceptance could not be verified');
     return { accepted: true, provider_id: r.data.email_id };
   },
 
   // Telnyx Messaging
   async sms({ title, message }, cfg, ctx) {
-    const to = await need(cfg, 'to', ctx.cwd, 'sms');
-    const from = cfg.from;
-    if (!from) throw new Error('sms: missing from (a Telnyx number or messaging profile sender)');
+    const to = await need(cfg, 'to', ctx.secret, 'sms');
+    const from = cfg.from === undefined ? null : await need(cfg, 'from', ctx.secret, 'sms');
+    const profile = cfg.messaging_profile_id;
+    if (!from && !profile) throw new Error('sms: missing from or messaging_profile_id');
+    const profileValid = typeof profile === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(profile);
+    if (!phoneNumber.test(to) || (profile !== undefined && !profileValid) ||
+        (from && !phoneNumber.test(from) && !(profileValid && /^(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11}$/.test(from)))) {
+      throw new Error('sms: invalid sender, recipient or messaging profile');
+    }
+    const key = await need(cfg, 'key_secret', ctx.secret, 'sms');
     if (ctx.dry) return { dry: true, to, from };
-    const key = await need(cfg, 'key_secret', ctx.cwd, 'sms');
-    const r = await post('https://api.telnyx.com/v2/messages', { from, to, text: `${title}\n${message}` }, { Authorization: `Bearer ${key}` }, ctx);
-    if (!r?.data?.id) throw new Error('SMS acceptance could not be verified');
+    const r = await providerJson(await post('https://api.telnyx.com/v2/messages',
+      { ...(from ? { from } : {}), ...(profile ? { messaging_profile_id: profile } : {}), to, text: `${title}\n${message}` },
+      { Authorization: `Bearer ${key}` }, ctx));
+    if (!validProviderId(r?.data?.id) || r.errors?.length) throw new Error('SMS acceptance could not be verified');
     return { accepted: true, provider_id: r.data.id };
   },
 
   // Slack incoming webhook
   async slack({ title, message, eventId, severity, source }, cfg, ctx) {
-    if (!cfg.url_secret) throw new Error('Slack requires an Auth URL reference');
+    const url = await webhookDestination('slack', cfg, ctx.secret);
     if (ctx.dry) return { dry: true };
-    const url = await need(cfg, 'url_secret', ctx.cwd, 'slack');
     const blocks = [
       { type: 'header', text: { type: 'plain_text', text: title } },
       { type: 'section', text: { type: 'mrkdwn', text: message } },
@@ -364,48 +460,57 @@ const ADAPTERS = {
       blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `*${severity || 'info'}* · ${source || 'alert'}` }] });
     }
     const result = await post(url, { text: `${title}\n${message}`, blocks, attachments: [{ color: severity === 'critical' ? 'danger' : severity === 'high' ? 'warning' : 'good' }] }, {}, ctx);
-    if (result?.raw?.trim() !== 'ok') throw new Error('Slack acceptance could not be verified');
+    if (result.status !== 200 || (await result.text()).trim() !== 'ok') throw new Error('Slack acceptance could not be verified');
     return { accepted: true };
   },
 
   // Discord webhook
   async discord({ title, message, eventId, severity, source }, cfg, ctx) {
-    if (!cfg.url_secret) throw new Error('Discord requires an Auth URL reference');
+    const target = await webhookDestination('discord', cfg, ctx.secret);
     if (ctx.dry) return { dry: true };
-    const url = await need(cfg, 'url_secret', ctx.cwd, 'discord');
     const color = severity === 'critical' ? 0xe74c3c : severity === 'high' ? 0xe67e22 : 0x3498db;
     const embed = { title, description: message, color, timestamp: new Date().toISOString(), footer: { text: `${severity || 'info'} · ${source || 'alert'}` } };
-    const target = new URL(url);
     target.searchParams.set('wait', 'true');
-    const receipt = await post(target.href, { content: `**${title}**`, embeds: [embed], allowed_mentions: { parse: [] } }, {}, ctx);
-    if (!receipt?.id) throw new Error('Discord acceptance could not be verified');
-    return { accepted: true };
+    const receipt = await providerJson(await post(target, { content: `**${title}**`, embeds: [embed], allowed_mentions: { parse: [] } }, {}, ctx));
+    if (typeof receipt?.id !== 'string' || !/^[1-9]\d{0,19}$/.test(receipt.id)) throw new Error('Discord acceptance could not be verified');
+    return { accepted: true, provider_id: receipt.id };
   },
 
   // Telegram Bot API. Recipients and credentials come from config exactly like the other
   // adapters (key_secret TELEGRAM_BOT_TOKEN, to secret:TELEGRAM_ALLOWED_USERS); nothing is hardcoded.
   async telegram({ title, message, eventId, severity, source, decision }, cfg, ctx) {
-    const chat = String(await need(cfg, 'to', ctx.cwd, 'telegram'));
+    const chat = await need(cfg, 'to', ctx.secret, 'telegram');
+    if (!telegramChat.test(chat)) throw new Error('Telegram: invalid chat destination');
     if (decision && !privateTelegramId(chat)) throw new Error('Telegram decisions require a private operator chat');
+    if (cfg.parse_mode !== undefined && !['HTML', 'Markdown', 'MarkdownV2'].includes(cfg.parse_mode)) throw new Error('Telegram: invalid parse_mode');
+    if (cfg.silent !== undefined && typeof cfg.silent !== 'boolean') throw new Error('Telegram: invalid silent setting');
+    const token = await telegramToken(cfg, ctx.secret);
     if (ctx.dry) return { dry: true, to: chat };
-    const token = await need(cfg, 'key_secret', ctx.cwd, 'telegram');
     const text = `${title}\n\n${message}${severity || source ? `\n\n(${severity || 'info'} · ${source || 'alert'})` : ''}`;
     const body = { chat_id: chat, text, disable_notification: cfg.silent === true };
     if (decision) body.reply_markup = { force_reply: true };
     // HTML is used by the callers that send links; plain text parses fine either way, so it is only
     // set when the config asks for it.
     if (cfg.parse_mode) body.parse_mode = cfg.parse_mode;
-    const r = await post(`https://api.telegram.org/bot${token}/sendMessage`, body, {}, ctx);
-    if (!r?.ok || !r?.result?.message_id) throw new Error('Telegram acceptance could not be verified');
+    const r = await providerJson(await post(`https://api.telegram.org/bot${token}/sendMessage`, body, {}, ctx));
+    if (r?.ok === false && definiteHttpRejection(r.error_code)) rejectSubmission(ctx, 'Telegram rejected the request');
+    const replyChat = r?.result?.chat;
+    const matchesDestination = chat.startsWith('@')
+      ? typeof replyChat?.username === 'string' && `@${replyChat.username.toLowerCase()}` === chat.toLowerCase()
+      : Number.isSafeInteger(replyChat?.id) && String(replyChat.id) === chat;
+    if (r?.ok !== true || !positiveInteger(r.result?.message_id) || !matchesDestination) throw new Error('Telegram acceptance could not be verified');
+    const receipt = { accepted: true, provider_id: r.result.message_id };
     if (decision) {
       const botId = String(r.result.from?.id);
-      if (!privateTelegramId(botId) || String(r.result.chat?.id) !== chat) throw new Error('Telegram decision delivery could not be correlated');
-      updateDecisions(chat, state => {
-        state.messages[r.result.message_id] = { title, message: message.slice(0, 4500), source, eventId, cwd: ctx.cwd,
-          severity, botId, workspace: ctx.cwd, expiresAt: Date.now() + DECISION_TTL_MS };
-      });
+      try {
+        if (!privateTelegramId(botId)) throw new Error('Invalid bot ID');
+        await updateDecisions(chat, state => {
+          state.messages[r.result.message_id] = { title, message: message.slice(0, 4500), source, eventId, cwd: ctx.cwd,
+            severity, botId, workspace: ctx.cwd, expiresAt: Date.now() + DECISION_TTL_MS };
+        });
+      } catch { return { ...receipt, persistence: 'unverified', error: 'Telegram decision reply tracking could not be recorded' }; }
     }
-    return { accepted: true, provider_id: r.result.message_id };
+    return receipt;
   },
 
   async webpush(alert, cfg, ctx) {
@@ -414,23 +519,26 @@ const ADAPTERS = {
   },
 
   async webhook({ title, message, eventId, severity, source }, cfg, ctx) {
-    if (!cfg.url_secret) throw new Error('Webhook requires an Auth URL reference');
+    const url = await webhookDestination('webhook', cfg, ctx.secret);
     if (ctx.dry) return { dry: true };
-    const url = await need(cfg, 'url_secret', ctx.cwd, 'webhook');
-    await post(url, { title, message, event_id: eventId, severity, source }, {}, ctx);
+    const response = await post(url, { title, message, event_id: eventId, severity, source }, {}, ctx);
+    await response.body?.cancel().catch(() => {});
     return { accepted: true };
   },
 
   async github({ title, message }, cfg, ctx) {
     const repo = cfg.repo;
-    if (typeof repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('github: expected repo (owner/name)');
+    if (typeof repo !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9-]*\/[\w.-]+$/.test(repo) ||
+        /\/\.{1,2}$/.test(repo)) throw new Error('github: expected repo (owner/name)');
+    if (cfg.labels !== undefined && (!Array.isArray(cfg.labels) || cfg.labels.some(label => typeof label !== 'string'))) throw new Error('github: invalid labels');
+    const token = await need(cfg, 'key_secret', ctx.secret, 'github');
     if (ctx.dry) return { dry: true, repo };
-    const token = await need(cfg, 'key_secret', ctx.cwd, 'github');
-    const r = await post(`https://api.github.com/repos/${repo}/issues`, { title, body: message, labels: cfg.labels || [] }, {
+    const response = await post(`https://api.github.com/repos/${repo}/issues`, { title, body: message, labels: cfg.labels || [] }, {
       Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json',
     }, ctx);
-    if (!Number.isSafeInteger(r?.number) || r.number < 1) throw new Error('Issue creation could not be verified');
-    return { accepted: true, provider_id: r.number };
+    const r = await providerJson(response);
+    if (response.status !== 201 || !positiveInteger(r?.number) || !positiveInteger(r?.id)) throw new Error('Issue creation could not be verified');
+    return { accepted: true, provider_id: r.number, provider_resource_id: r.id };
   },
 };
 
@@ -441,25 +549,18 @@ function inQuietHours(spec, now = new Date()) {
   return s <= e ? h >= s && h < e : h >= s || h < e;
 }
 
-async function reserve(eventId, channel, source = '') {
-  const hash = crypto.createHash('sha256').update(JSON.stringify([source, eventId, channel])).digest('hex');
-  const record = new PluginStateStore(path.join(HOME_DIR, 'reservations', `${hash}.json`), 'operator-alerts');
-  const existing = record.read(null);
-  if (existing?.status === 'accepted' && existing.source === source) return { status: 'duplicate' };
-  if (existing && existing.status !== 'retryable') return { status: 'pending', error: 'Prior submission requires reconciliation' };
-  const legacyHash = crypto.createHash('sha256').update(JSON.stringify([eventId, channel])).digest('hex');
-  if (legacyHash !== hash) {
-    const legacy = new PluginStateStore(path.join(HOME_DIR, 'reservations', `${legacyHash}.json`), 'operator-alerts').read(null);
-    if (legacy?.status === 'accepted') return { status: 'duplicate' };
-    if (legacy && legacy.status !== 'retryable') return { status: 'pending', error: 'Prior submission requires reconciliation' };
+const stableKeyPart = value => typeof value === 'string' && value.length <= 1024 && !/[\x00-\x1f\x7f]/.test(value);
+export async function reconcileNotification({ eventId, channel, source = '', outcome, evidence, providerId }) {
+  if (!eventId || !stableKeyPart(eventId) || !stableKeyPart(source) || !Object.hasOwn(ADAPTERS, channel)) {
+    throw new Error('A stable event ID and supported channel are required.');
   }
-  try {
-    await record.writeInProcess({ eventId, source, channel, status: 'reserved' });
-  } catch (error) {
-    if (String(error.message).includes('version conflict')) return { status: 'pending', error: 'Another submission reserved this event' };
-    throw error;
+  if (outcome === undefined) {
+    if (evidence !== undefined || providerId !== undefined) throw new Error('Provide an outcome with the evidence reference.');
+  } else if (!['accepted', 'rejected'].includes(outcome) || !validProviderId(evidence) ||
+      (providerId !== undefined && (outcome !== 'accepted' || !validProviderId(providerId)))) {
+    throw new Error('Provide accepted or rejected and an opaque evidence reference. A provider ID is optional for acceptance.');
   }
-  return { record };
+  return journal.reconcile({ event_id: eventId, channel, source }, { outcome, evidence, providerId });
 }
 
 function logMarkdown(title, message, results, severity, source) {
@@ -469,8 +570,11 @@ function logMarkdown(title, message, results, severity, source) {
 export async function sendNotification(opts) {
   const {
     title, message, channels = null, eventId = null, incidentUrl: suppliedIncidentUrl = null, severity = 'info', source = '',
-    dry = false, quietHours = null, cwd = process.cwd(), config = null, respond = true, decision = null,
+    dry = false, quietHours = null, cwd = process.cwd(), config = null, respond = true, decision = null, requireConfigured = false,
   } = opts;
+  if ((eventId !== null && (!eventId || !stableKeyPart(eventId))) || !stableKeyPart(source)) {
+    throw new Error('Invalid alert event ID or source');
+  }
   if (decision !== null && (typeof decision !== 'string' || !decision.trim() || decision.length > 500 || !eventId || !source)) {
     throw new Error('A decision alert requires a question of at most 500 characters, a stable event ID and an owner source');
   }
@@ -488,9 +592,9 @@ export async function sendNotification(opts) {
     }
     return [{ ...row, ...(dry ? { dry: true } : {}) }];
   }
-  const cfg = config || loadConfig(cwd);
+  const cfg = config ? validateSettings(config) : loadConfig(cwd);
   const configured = Object.keys(cfg);
-  const resolvedChannels = channels === null ? (configured.length ? configured : ['os']) : channels;
+  const resolvedChannels = channels === null ? (configured.length || requireConfigured ? configured : ['os']) : channels;
   if (!Array.isArray(resolvedChannels) || !resolvedChannels.length) throw new Error('Select at least one notification channel');
   const sourceUrl = producerUrl(suppliedIncidentUrl);
   const fullMessage = decision ? `${message}\n\nDecision needed: ${decision}` : message;
@@ -511,9 +615,15 @@ export async function sendNotification(opts) {
   const critical = dispatchSeverity === 'critical' || dispatchSeverity === 'high';
   const quiet = !critical && inQuietHours(quietHours);
   const results = [];
+  const secret = credentialReader(cwd);
   for (const channel of new Set(resolvedChannels)) {
     const base = { channel, event_id: eventId, ...(incidentId ? { incident_id: incidentId } : {}), source, at: new Date().toISOString() };
-    if (!Object.hasOwn(ADAPTERS, channel)) { results.push({ ...base, status: 'failed', error: 'Notification channel is unavailable' }); continue; }
+    if (!Object.hasOwn(ADAPTERS, channel)) {
+      results.push({ ...base, status: 'failed', reason: 'unsupported', error: 'Notification channel is unavailable' }); continue;
+    }
+    if (!Object.hasOwn(cfg, channel) && (channel !== 'os' || requireConfigured)) {
+      results.push({ ...base, status: 'failed', reason: 'unconfigured', error: 'Notification channel is not configured' }); continue;
+    }
     if (quiet && channel !== 'os') { results.push({ ...base, status: 'suppressed', reason: 'quiet-hours' }); continue; }
     if (eventId && priorRows.some(row => row.channel === channel && row.status === 'accepted' &&
         (row.incident_id ? row.incident_id === incidentId : row.event_id === eventId &&
@@ -521,27 +631,38 @@ export async function sendNotification(opts) {
       results.push({ ...base, status: 'duplicate' });
       continue;
     }
-    const reservation = !dry && eventId ? await reserve(eventId, channel, source) : {};
-    if (reservation.status) { results.push({ ...base, ...reservation }); continue; }
-    const ctx = { dry, cwd, source, attempted: false };
+    let reservation;
+    if (!dry && eventId) {
+      try { reservation = await journal.reserve({ ...base, owner }); }
+      catch {
+        results.push({ ...base, status: 'failed', persistence: 'unverified', error: 'Could not verify the dispatch reservation' });
+        continue;
+      }
+    }
+    if (reservation?.status) { results.push({ ...base, ...reservation }); continue; }
+    const ctx = { dry, cwd, source, secret, attempted: false };
     let row;
     try {
       const r = await ADAPTERS[channel]({ title: dispatchTitle, message: dispatchMessage,
         eventId, severity: dispatchSeverity, source, decision, incidentId }, cfg[channel] || {}, ctx);
+      if ((dry && r.dry !== true) || (!dry && r.accepted !== true && r.status !== 'failed')) {
+        throw new Error('Notification adapter did not confirm the outcome');
+      }
       row = { ...base, status: dry ? 'dry-run' : 'accepted', ...r };
     } catch (e) {
       row = { ...base, status: 'failed', error: String(e.message || e) };
-      if (ctx.attempted) row.outcome = 'unknown';
+      if (ctx.rejected) row.outcome = 'rejected';
+      else if (ctx.attempted) row.outcome = 'unknown';
     }
+    if (ctx.requestId) row.provider_request_id = ctx.requestId;
     results.push(row);
     if (!dry) {
       try {
-        await reservation.record?.writeInProcess({
-          eventId, source, channel,
-          status: row.accepted ? 'accepted' : ctx.attempted ? 'unknown' : 'retryable',
-          ...(row.provider_id ? { providerId: row.provider_id } : {}),
-        });
-        await ledger.appendInProcess({ ...row, owner });
+        if (reservation) {
+          const status = row.status === 'accepted' ? 'accepted'
+            : ['unknown', 'partial'].includes(row.outcome) ? 'unknown' : 'retryable';
+          await reservation.finish({ ...row, owner }, status);
+        } else await ledger.appendInProcess({ ...row, owner });
       } catch {
         row.persistence = 'unverified';
       }
@@ -572,7 +693,7 @@ const acknowledgementStore = receipt => new PluginStateStore(
   path.join(HOME_DIR, `acknowledgements/${receipt}.json`), 'operator-alerts',
 );
 
-export function acknowledgeReceipt(receipt) {
+export async function acknowledgeReceipt(receipt) {
   if (typeof receipt !== 'string' || !/^[a-f0-9]{64}$/.test(receipt) ||
       !readNotificationLedger().findLast((row, index) => isDeliveryReceipt(row) && receiptReference(row, index) === receipt)) {
     throw new Error('Unknown alert receipt.');
@@ -582,7 +703,7 @@ export function acknowledgeReceipt(receipt) {
   if (existing) return existing;
   const result = { receipt, acknowledgedAt: new Date().toISOString() };
   try {
-    store.write(result);
+    await store.writeInProcess(result);
     return result;
   } catch (error) {
     if (!error.message.includes('version conflict')) throw error;
@@ -598,30 +719,37 @@ export async function notificationStatus(config, { check = false, plugin, watch 
   const configuredChannels = Object.keys(config).sort();
   const attributedOwner = row => ownerId(row?.owner || row?.source);
   const receipts = readNotificationLedger();
-  const matching = receipts.map((row, index) => ({ row, index }))
+  const indexed = receipts.map((row, index) => ({ row, index }));
+  if (watch) {
+    indexed.push(...journal.unprojected(receipts).map(row => ({ row, index: null })));
+    indexed.sort((a, b) => Date.parse(a.row?.at) - Date.parse(b.row?.at));
+  }
+  const matching = indexed
     .filter(({ row }) => (!plugin || attributedOwner(row) === plugin) && (!watch || isDeliveryReceipt(row)));
   const recentReceipts = matching.slice(-12).reverse().flatMap(({ row, index }) => {
     if (!row || typeof row.channel !== 'string' || (row.channel !== 'internal' && !Object.hasOwn(ADAPTERS, row.channel)) ||
         !receiptStates.has(row.status) || typeof row.at !== 'string') return [];
     const timestamp = Date.parse(row.at);
     if (!Number.isFinite(timestamp)) return [];
-    const receipt = watch ? receiptReference(row, index) : null;
+    const receipt = watch && index !== null ? receiptReference(row, index) : null;
     return [{
       channel: row.channel,
       status: row.status,
       at: new Date(timestamp).toISOString(),
       ...(attributedOwner(row) ? { owner: attributedOwner(row) } : {}),
-      ...(row.outcome === 'unknown' ? { outcome: 'unknown' } : {}),
-      ...(watch ? { receipt, acknowledgedAt: acknowledgementStore(receipt).read(null)?.acknowledgedAt ?? null } : {}),
+      ...(['unknown', 'rejected', 'partial'].includes(row.outcome) ? { outcome: row.outcome } : {}),
+      ...(row.persistence === 'unverified' || watch && index === null && row.status !== 'pending'
+        ? { persistence: 'unverified' } : {}),
+      ...(watch ? { receipt, acknowledgedAt: receipt ? acknowledgementStore(receipt).read(null)?.acknowledgedAt ?? null : null } : {}),
     }];
   });
   const result = { ok: true, authOwner: 'auth', configuredChannels, recentReceipts,
     ...(plugin ? { plugin, coverage: recentReceipts.length ? 'observed' : 'unobserved' } : {}) };
   if (check) {
     const checks = configuredChannels.length ? await sendNotification({
-      title: 'Route readiness', message: 'Local dry run', channels: configuredChannels, config, dry: true,
+      title: 'Route readiness', message: 'Local dry run', channels: configuredChannels, config, dry: true, respond: false, requireConfigured: true,
     }) : [];
-    result.channelChecks = checks.map(({ channel, status }) => ({ channel, status }));
+    result.channelChecks = checks.map(({ channel, status, reason }) => ({ channel, status, ...(reason ? { reason } : {}) }));
   }
   return result;
 }

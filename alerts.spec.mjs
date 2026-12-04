@@ -2,8 +2,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createHash } from 'node:crypto';
 
-vi.mock('./auth-client.mjs', () => ({ readAuthSecret: vi.fn(() => 'auth-fixture-key') }));
+vi.mock('./auth-client.mjs', async load => {
+  const actual = await load();
+  const readAuthSecret = vi.fn(name => name === 'BOT_TEST_KEY' ? '123:auth-fixture-key' : 'auth-fixture-key');
+  return { ...actual, readAuthSecret, readHostedAuthSecret: readAuthSecret };
+});
 let home;
 let originalPath;
 beforeEach(() => {
@@ -30,7 +37,8 @@ function installFakeTerminalNotifier(version = '3.1.0') {
   const binary = path.join(directory, 'terminal-notifier');
   const log = path.join(home, 'terminal-notifier-args.log');
   fs.writeFileSync(binary, `#!/bin/sh\nif [ "$1" = "-version" ]; then echo "terminal-notifier ${version}"; exit 0; fi\n` +
-    'if [ "${NOTIFIER_FAIL:-}" = "3" ]; then echo "Notifications are not allowed" >&2; exit 3; fi\nprintf "%s\\n" "$@" >> "$NOTIFY_LOG"\n');
+    'if [ "${NOTIFIER_FAIL:-}" = "3" ]; then echo "Notifications are not allowed" >&2; exit 3; fi\n' +
+    'if [ "$1" = "-diagnose" ]; then exit 0; fi\nprintf "%s\\n" "$@" >> "$NOTIFY_LOG"\n');
   fs.chmodSync(binary, 0o755);
   process.env.PATH = `${directory}${path.delimiter}${originalPath || ''}`;
   process.env.NOTIFY_LOG = log;
@@ -78,7 +86,7 @@ describe('operator-alerts core', () => {
     [{ status: 'dispatched' }, { ok: true, status: 'routed' }],
     [{ status: 'failed', terminal: true }, { ok: false, status: 'failed' }],
   ])('accepts only an authenticated reply to the exact decision and ignores replays (%j)', async (handoff, outcome) => {
-    const config = { telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345' } };
+    const config = { telegram: { key_secret: 'BOT_TEST_KEY', to: '12345' } };
     const update = (id, from, parent, bot = 11111) => ({ update_id: id, message: {
       chat: { id: 12345, type: 'private' }, from: { id: from, is_bot: false }, text: 'Retry only the current work.',
       reply_to_message: { message_id: parent, from: { id: bot, is_bot: true } },
@@ -118,10 +126,11 @@ describe('operator-alerts core', () => {
   });
 
   it('defaults to all configured channels when channels is omitted', async () => {
+    if (process.platform === 'darwin') installFakeTerminalNotifier();
     const { sendNotification } = await core();
     const multi = {
       os: {},
-      telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345' },
+      telegram: { key_secret: 'BOT_TEST_KEY', to: '12345' },
     };
     const r = await sendNotification({ title: 't', message: 'm', dry: true, config: multi });
     expect(r.map((x) => x.channel)).toEqual(['os', 'telegram']);
@@ -138,12 +147,16 @@ describe('operator-alerts core', () => {
   });
 
   it('sends via SMTP2GO with the key in a header and dedupes by event id', async () => {
-    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: { succeeded: 1, email_id: 'e1' } }), { status: 200 }));
-    const { sendNotification } = await core();
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      request_id: 'private-request-id', data: { succeeded: 1, failed: 0, failures: [], email_id: 'e1' },
+    }), { status: 200 }));
+    const { sendNotification, notificationStatus, readNotificationLedger } = await core();
     const opts = { title: 't', message: 'm', channels: ['email'], eventId: 'x:1', config };
     const a = await sendNotification(opts);
     const b = await sendNotification(opts);
-    expect(a[0]).toMatchObject({ status: 'accepted', provider_id: 'e1' });
+    expect(a[0]).toMatchObject({ status: 'accepted', provider_id: 'e1', provider_request_id: 'private-request-id' });
+    expect(readNotificationLedger()[0].provider_request_id).toBe('private-request-id');
+    expect(JSON.stringify(await notificationStatus({}, { watch: true }))).not.toContain('private-request-id');
     expect(b[0].status).toBe('duplicate');
     expect(f).toHaveBeenCalledTimes(1);
     expect(f.mock.calls[0][1].headers['X-Smtp2go-Api-Key']).toBe('auth-fixture-key');
@@ -172,12 +185,12 @@ describe('operator-alerts core', () => {
   });
 
   it('sends through the Telegram Bot API with auth-resolved credentials', async () => {
-    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true, result: { message_id: 5368 } }), { status: 200 }));
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true, result: { message_id: 5368, chat: { id: 12345 } } }), { status: 200 }));
     const { sendNotification } = await core();
-    const telegram = { telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345', silent: true } };
+    const telegram = { telegram: { key_secret: 'BOT_TEST_KEY', to: '12345', silent: true } };
     const r = await sendNotification({ title: 't', message: 'm', channels: ['telegram'], severity: 'high', source: 'spec', config: telegram });
     expect(r[0]).toMatchObject({ status: 'accepted', provider_id: 5368 });
-    expect(f.mock.calls[0][0]).toBe('https://api.telegram.org/botauth-fixture-key/sendMessage');
+    expect(f.mock.calls[0][0]).toBe('https://api.telegram.org/bot123:auth-fixture-key/sendMessage');
     const body = JSON.parse(f.mock.calls[0][1].body);
     expect(body).toMatchObject({ chat_id: '12345', disable_notification: true });
     expect(body.text).toContain('high · spec');
@@ -187,7 +200,7 @@ describe('operator-alerts core', () => {
   it('a Telegram dry run sends nothing and an unverifiable answer fails', async () => {
     const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 }));
     const { sendNotification } = await core();
-    const telegram = { telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345' } };
+    const telegram = { telegram: { key_secret: 'BOT_TEST_KEY', to: '12345' } };
     const dry = await sendNotification({ title: 't', message: 'm', channels: ['telegram'], dry: true, config: telegram });
     expect(dry[0].status).toBe('dry-run');
     expect(f).not.toHaveBeenCalled();
@@ -226,7 +239,142 @@ describe('operator-alerts core', () => {
     expect((await sendNotification(opts))[0].status).toBe('pending');
     expect(f).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['email', config.email, { data: { succeeded: 1, failed: 1, email_id: 'contradiction' } }],
+    ['email', config.email, { data: { succeeded: 1, email_id: { value: 'wrong-type' } } }],
+    ['sms', config.sms, { data: { id: true } }],
+    ['slack', { url_secret: 'SLACK_TEST' }, { raw: 'ok' }, 'https://hooks.slack.com/services/A/B/C'],
+    ['discord', { url_secret: 'DISCORD_TEST' }, { id: {} }, 'https://discord.com/api/webhooks/123/test'],
+    ['telegram', { to: '12345', key_secret: 'BOT_TEST_KEY' }, { ok: 'true', result: { message_id: 1, chat: { id: 12345 } } }],
+    ['telegram', { to: '12345', key_secret: 'BOT_TEST_KEY' }, { ok: true, result: { message_id: 1, chat: { id: 1 } } }],
+    ['github', { repo: 'owner/repo', key_secret: 'GITHUB_TEST' }, { number: 1 }],
+  ])('fails closed on a malformed HTTP 200 from %s', async (channel, route, response, secret) => {
+    const { readAuthSecret } = await import('./auth-client.mjs');
+    if (secret) vi.mocked(readAuthSecret).mockReturnValueOnce(secret);
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(response)));
+    const { sendNotification, readNotificationLedger } = await core();
+    const [row] = await sendNotification({ title: 't', message: 'm', config: { [channel]: route }, respond: false });
+    expect(row).toMatchObject({ status: 'failed', outcome: 'unknown' });
+    expect(row).not.toHaveProperty('provider_id');
+    expect(readNotificationLedger()).toMatchObject([{ status: 'failed', outcome: 'unknown' }]);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it('rejects invalid and unavailable routes before transport in both dry and live modes', async () => {
+    const { readAuthSecret } = await import('./auth-client.mjs');
+    const fetcher = vi.spyOn(globalThis, 'fetch');
+    const { sendNotification } = await core();
+    for (const dry of [true, false]) {
+      vi.mocked(readAuthSecret).mockReturnValueOnce('https://hooks.slack.com.example.invalid/services/A/B/C')
+        .mockImplementationOnce(() => { throw new Error('private Auth diagnostic'); });
+      const cases = await sendNotification({ title: 't', message: 'm', dry, respond: false,
+        channels: ['expo', 'sms', 'slack', 'email', 'telegram', 'github'],
+        config: { expo: {}, slack: { url_secret: 'SLACK_TEST' }, email: config.email,
+          telegram: { to: '12345/other', key_secret: 'BOT_TEST_KEY' }, github: { repo: 'owner/..', key_secret: 'GITHUB_TEST' } } });
+      expect(cases).toMatchObject([
+        { reason: 'unsupported' }, { reason: 'unconfigured' }, { error: 'slack: invalid HTTPS webhook destination' },
+        { error: 'Auth credential read failed' }, { error: 'Telegram: invalid chat destination' },
+        { error: 'github: expected repo (owner/name)' },
+      ]);
+      expect(cases.every(row => row.status === 'failed' && !row.outcome)).toBe(true);
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('separates a definitive rejection from transport uncertainty and only retries the former', async () => {
+    const transport = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('private error', { status: 403 }))
+      .mockRejectedValueOnce(new Error('private transport details'));
+    const { sendNotification, reconcileNotification } = await core();
+    const opts = { title: 't', message: 'm', eventId: 'retry:1', channels: ['email'], config, respond: false };
+    expect(await sendNotification(opts)).toMatchObject([{ status: 'failed', outcome: 'rejected' }]);
+    expect(await sendNotification(opts)).toMatchObject([{ status: 'failed', outcome: 'unknown' }]);
+    expect(await sendNotification(opts)).toMatchObject([{ status: 'pending', outcome: 'unknown' }]);
+    await expect(reconcileNotification({ eventId: opts.eventId, channel: 'email', outcome: 'accepted' })).rejects.toThrow('evidence');
+    const result = await reconcileNotification({ eventId: opts.eventId, channel: 'email',
+      outcome: 'accepted', evidence: 'provider-case-123', providerId: 'provider-id-123' });
+    expect(result).toMatchObject({ status: 'accepted', provider_id: 'provider-id-123', evidence: 'provider-case-123' });
+    expect(await sendNotification(opts)).toMatchObject([{ status: 'duplicate' }]);
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+
+  it('blocks another process while sending and reconciles after the original process is killed', async () => {
+    const { sendNotification, reconcileNotification, notificationStatus, readNotificationLedger } = await core();
+    // The child enters the transport boundary and stays there until it is killed.
+    // No network service or Auth credential is used by this fixture.
+    const env = { ...process.env, TOTAL_RECALL_BIN: fixtureAuth() };
+    delete env.TR_PACKAGE_ROOT;
+    const child = spawn(process.execPath, ['--input-type=module', '--eval', `
+      import { sendNotification } from './notify-core.mjs';
+      globalThis.fetch = () => {
+        process.stdout.write('transport entered\\n');
+        setInterval(() => {}, 60000);
+        return new Promise(() => {});
+      };
+      await sendNotification({title:'fixture', message:'local only', eventId:'kill:1', source:'fixture', respond:false,
+        config:{webhook:{url_secret:'FIXTURE_WEBHOOK'}}});
+    `], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const closed = once(child, 'close');
+    const output = Promise.race([
+      once(child.stdout, 'data').then(([data]) => String(data)),
+      closed.then(([code, signal]) => { throw new Error(`Dispatch child closed before transport (${code}, ${signal})`); }),
+    ]);
+    const opts = { title: 'fixture', message: 'local only', eventId: 'kill:1', source: 'fixture', respond: false,
+      config: { webhook: { url_secret: 'FIXTURE_WEBHOOK' } } };
+    const args = { eventId: opts.eventId, source: opts.source, channel: 'webhook' };
+    const transport = vi.spyOn(globalThis, 'fetch');
+    try {
+      expect(await output).toContain('transport entered');
+      expect(await sendNotification(opts)).toMatchObject([{ status: 'pending' }]);
+      await expect(reconcileNotification({ ...args, outcome: 'rejected', evidence: 'case-live' })).rejects.toThrow('still in progress');
+    } finally {
+      child.kill('SIGKILL');
+      expect(await closed).toEqual([null, 'SIGKILL']);
+    }
+    expect(await sendNotification(opts)).toMatchObject([{ status: 'pending', outcome: 'unknown' }]);
+    expect((await notificationStatus({}, { watch: true })).recentReceipts).toMatchObject([{ status: 'pending', outcome: 'unknown', receipt: null }]);
+    const resolution = { ...args, outcome: 'rejected', evidence: 'fixture-no-acceptance' };
+    const resolved = await reconcileNotification(resolution);
+    expect(await reconcileNotification(resolution)).toEqual(resolved);
+    expect(readNotificationLedger()).toMatchObject([{ status: 'failed', outcome: 'rejected' }]);
+    expect(transport).not.toHaveBeenCalled();
+    vi.mocked((await import('./auth-client.mjs')).readAuthSecret).mockReturnValueOnce('https://example.invalid/fixture');
+    transport.mockResolvedValueOnce(new Response(''));
+    expect(await sendNotification(opts)).toMatchObject([{ status: 'accepted' }]);
+    expect(transport).toHaveBeenCalledOnce();
+  });
+
+  it('projects an accepted journal receipt missing from the ledger without resubmitting', async () => {
+    const { sendNotification, reconcileNotification, notificationStatus, readNotificationLedger } = await core();
+    const { PluginStateStore } = await import('./ssss-store.mjs');
+    const eventId = 'project:1';
+    const channel = 'email';
+    const source = 'fixture';
+    const at = '2026-12-04T07:00:00.000Z';
+    const attempt_id = 'a40b8323-0457-4fb9-aedf-104ebaa2696e';
+    const hash = createHash('sha256').update(JSON.stringify([source, eventId, channel])).digest('hex');
+    const store = new PluginStateStore(path.join(home, 'reservations', hash + '.json'), 'operator-alerts');
+    const receipt = { attempt_id, event_id: eventId, channel, source, at, status: 'accepted', provider_id: 'private-id' };
+    await store.writeInProcess({ ...receipt, receipt });
+    const transport = vi.spyOn(globalThis, 'fetch');
+    expect((await notificationStatus({}, { watch: true })).recentReceipts).toMatchObject([
+      { status: 'accepted', persistence: 'unverified', receipt: null },
+    ]);
+    expect(readNotificationLedger()).toEqual([]);
+    await Promise.all([reconcileNotification({ eventId, source, channel }), reconcileNotification({ eventId, source, channel })]);
+    expect(readNotificationLedger()).toEqual([receipt]);
+    expect(await sendNotification({ title: 't', message: 'm', channels: [channel], eventId, source, config, respond: false }))
+      .toMatchObject([{ status: 'duplicate' }]);
+    expect(transport).not.toHaveBeenCalled();
+  });
 });
+
+function fixtureAuth() {
+  const executable = path.join(home, 'fixture-auth');
+  fs.writeFileSync(executable, '#!/bin/sh\nprintf \'%s\\n\' \'{"found":true,"value":"https://example.invalid/fixture"}\'\n', { mode: 0o700 });
+  return executable;
+}
 
 describe('operator-alerts manifest', () => {
   it('declares the CLI it implements', async () => {
@@ -238,18 +386,56 @@ describe('operator-alerts manifest', () => {
     expect(m.id).toBe('operator-alerts');
     expect(typeof cli.run).toBe('function');
     expect(m.cli.subcommands.map((s) => s.name)).toEqual([
-      'send', 'test', 'config', 'log', 'responder', 'status', 'acknowledge', 'incidents', 'incident', 'review-incident',
+      'send', 'test', 'config', 'config-set', 'log', 'reconcile', 'responder', 'status', 'acknowledge', 'incidents', 'incident', 'review-incident',
       'push-key', 'push-subscribe', 'push-unsubscribe', 'telegram-replies',
     ]);
-    expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log']);
+    expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'config-set', 'log', 'reconcile']);
     expect(m.cli.subcommands.find((s) => s.name === 'status')).toMatchObject({ effect: 'read', output: 'json' });
     expect(m.cli.subcommands.find((s) => s.name === 'acknowledge')).toMatchObject({ effect: 'write', output: 'json' });
+    expect(m.cli.subcommands.find(s => s.name === 'config')).toMatchObject({ effect: 'read' });
+    expect(m.cli.subcommands.find(s => s.name === 'config-set')).toMatchObject({ effect: 'write', terminal_only: true });
+    expect(m.cli.subcommands.find(s => s.name === 'reconcile')).toMatchObject({ effect: 'write', terminal_only: true });
     expect(m.ui.home).toBe('home');
     expect(m.ui.elements).toEqual([
       expect.objectContaining({ id: 'home', kind: 'panel', module: 'ui/home.js' }),
       ...['push-key', 'push-subscribe', 'push-unsubscribe'].map(id => expect.objectContaining({ id, kind: 'panel', module: 'ui/push.js' })),
     ]);
   });
+});
+
+it('keeps test, config and log exit codes and JSON independent of other operations', async () => {
+  const { run } = await import('./cli.mjs');
+  const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const call = async (...args) => {
+    const previous = process.exitCode;
+    try {
+      process.exitCode = 0;
+      await run(['node', 'runner', 'alerts', ...args, '--json']);
+      return { exit: process.exitCode, data: JSON.parse(output.mock.lastCall[0]) };
+    } finally { process.exitCode = previous; }
+  };
+  expect(await call('test')).toEqual({ exit: 1, data: { ok: false, error: 'No configured notification routes to test' } });
+  expect(await call('test', '--channels', 'expo,sms')).toMatchObject({ exit: 1, data: [
+    { channel: 'expo', reason: 'unsupported' }, { channel: 'sms', reason: 'unconfigured' },
+  ] });
+  expect(await call('config', 'set', 'email', '{}')).toMatchObject({ exit: 1 });
+  expect(await call('config-set', 'expo', '{}')).toMatchObject({ exit: 1 });
+  expect(await call('config-set', 'email', JSON.stringify(config.email))).toEqual({ exit: 0, data: { email: config.email } });
+  expect(await call('config')).toEqual({ exit: 0, data: { email: config.email } });
+  expect(await call('test')).toMatchObject({ exit: 0, data: [{ status: 'dry-run' }] });
+  const missing = path.join(home, 'missing-config.json');
+  const fetcher = vi.spyOn(globalThis, 'fetch');
+  expect(await call('config', '--config', missing)).toMatchObject({ exit: 1, data: { ok: false } });
+  expect(await call('test', '--config', missing)).toMatchObject({ exit: 1, data: { ok: false } });
+  expect(await call('send', '--title', 't', '--message', 'm', '--config', missing)).toMatchObject({ exit: 1, data: { ok: false } });
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(await call('incidents')).toMatchObject({ exit: 0, data: { incidents: [] } });
+  expect(await call('send', '--title', 't', '--message', 'm', '--channels')).toMatchObject({ exit: 1 });
+  expect(await call('log', '--limit', '0')).toMatchObject({ exit: 1 });
+  const store = new (await import('./ssss-store.mjs')).PluginStateStore(path.join(home, 'config.json'), 'operator-alerts');
+  await store.writeInProcess(null);
+  expect(await call('config')).toMatchObject({ exit: 1 });
+  expect(await call('log')).toEqual({ exit: 0, data: [] });
 });
 
 describe('redacted alert status', () => {
@@ -272,13 +458,13 @@ describe('redacted alert status', () => {
       { channel: 'email', status: 'failed', at, outcome: 'unknown', receipt: expect.stringMatching(/^[a-f0-9]{64}$/), acknowledgedAt: null },
     ]);
     expect(JSON.stringify(watch)).not.toContain('private-');
-    expect(() => acknowledgeReceipt('../sent.jsonl')).toThrow('Unknown alert receipt');
-    expect(() => acknowledgeReceipt('0'.repeat(64))).toThrow('Unknown alert receipt');
+    await expect(acknowledgeReceipt('../sent.jsonl')).rejects.toThrow('Unknown alert receipt');
+    await expect(acknowledgeReceipt('0'.repeat(64))).rejects.toThrow('Unknown alert receipt');
 
     const receipt = watch.recentReceipts[1].receipt;
-    const reviewed = acknowledgeReceipt(receipt);
+    const reviewed = await acknowledgeReceipt(receipt);
     expect(reviewed).toEqual({ receipt, acknowledgedAt: expect.any(String) });
-    expect(acknowledgeReceipt(receipt)).toEqual(reviewed);
+    expect(await acknowledgeReceipt(receipt)).toEqual(reviewed);
     expect((await notificationStatus({}, { watch: true })).recentReceipts[1]).toEqual({
       ...watch.recentReceipts[1], acknowledgedAt: reviewed.acknowledgedAt,
     });
@@ -292,8 +478,8 @@ describe('redacted alert status', () => {
     const { setNotificationChannel } = await core();
     const { PluginStateStore } = await import('./ssss-store.mjs');
     const { run } = await import('./cli.mjs');
-    setNotificationChannel('email', { ...config.email, to: 'secret:ALERT_DESTINATION' });
-    setNotificationChannel('webhook', {});
+    await setNotificationChannel('email', { ...config.email, to: 'secret:ALERT_DESTINATION' });
+    await setNotificationChannel('webhook', {});
     const ledger = new PluginStateStore(path.join(home, 'sent.jsonl'), 'operator-alerts');
     const at = '2026-11-08T10:00:00.000Z';
     ledger.write([
@@ -313,11 +499,12 @@ describe('redacted alert status', () => {
     });
     expect(readAuthSecret).not.toHaveBeenCalled();
 
+    vi.mocked(readAuthSecret).mockReturnValueOnce('recipient@example.invalid');
     await run([...argv, '--check']);
     expect(JSON.parse(output.mock.lastCall[0])).toEqual({
       ...status, channelChecks: [{ channel: 'email', status: 'dry-run' }, { channel: 'webhook', status: 'failed' }],
     });
-    expect(readAuthSecret).toHaveBeenCalledWith('ALERT_DESTINATION');
+    expect(readAuthSecret).toHaveBeenCalledWith('ALERT_DESTINATION', { cwd: expect.any(String) });
     expect(transport).not.toHaveBeenCalled();
     expect(fs.readFileSync(ledger.documentPath)).toEqual(original);
   });
@@ -345,10 +532,14 @@ describe('clickable incident inbox', () => {
     installFakeTerminalNotifier('4.0.0');
     process.env.NOTIFIER_FAIL = '3';
     const { sendNotification, listIncidents } = await core();
-    const result = await sendNotification({ title: 'Permission fixture', message: 'Local only', source: 'fixture', eventId: 'permission:fixture',
-      channels: ['os'], config: { os: {} }, respond: false });
-    expect(result[0]).toMatchObject({ status: 'failed', error: expect.stringContaining('Notifications are not allowed') });
-    expect(result[0]).not.toHaveProperty('outcome');
+    const opts = { title: 'Permission fixture', message: 'Local only', source: 'fixture', eventId: 'permission:fixture',
+      channels: ['os'], config: { os: {} }, respond: false };
+    expect(await sendNotification({ ...opts, dry: true })).toMatchObject([
+      { status: 'failed', error: 'Desktop notification authorization could not be verified' },
+    ]);
+    expect(listIncidents({ state: 'unreviewed' }).incidents).toEqual([]);
+    const result = await sendNotification(opts);
+    expect(result[0]).toMatchObject({ status: 'failed', error: 'The desktop sender rejected the notification', outcome: 'rejected' });
     expect(listIncidents({ state: 'unreviewed' }).incidents).toMatchObject([{ id: result[0].incident_id }]);
   });
 
@@ -402,8 +593,8 @@ describe('clickable incident inbox', () => {
     expect(watch.recentReceipts).toHaveLength(3);
     expect(watch.recentReceipts.every(row => !Object.hasOwn(row, 'incident_id'))).toBe(true);
     const receipt = watch.recentReceipts[0].receipt;
-    const ack = acknowledgeReceipt(receipt);
-    expect(acknowledgeReceipt(receipt)).toEqual(ack);
+    const ack = await acknowledgeReceipt(receipt);
+    expect(await acknowledgeReceipt(receipt)).toEqual(ack);
     await run(['node', 'runner', 'alerts', 'review-incident', '--id', id, '--json']);
     const reviewed = JSON.parse(output.mock.lastCall[0]);
     expect(reviewed.incident.reviewedAt).toEqual(expect.any(String));
@@ -498,7 +689,7 @@ describe('clickable incident inbox', () => {
 
 it('native settings persist and authored invalid configuration fails explicitly', async () => {
   const { loadConfig, setNotificationChannel } = await core();
-  setNotificationChannel('email', config.email);
+  await setNotificationChannel('email', config.email);
   expect(loadConfig(home)).toMatchObject({ email: config.email });
   expect(fs.existsSync(path.join(home, 'config.json'))).toBe(false);
   fs.mkdirSync(path.join(home, '.agent'), { recursive: true });

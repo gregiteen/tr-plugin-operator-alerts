@@ -8,7 +8,7 @@ timestamp: "2026-11-08T10:00:00Z"
 intents: [show alert history, inspect recent notification outcomes, find failed or unknown alert submissions]
 surfaces: [page, right]
 panel: home
-operations: [log, status, acknowledge]
+operations: [log, status, acknowledge, reconcile]
 data: ["status:/recentReceipts", "status:/recentReceipts/0/channel", "status:/recentReceipts/0/status", "status:/recentReceipts/0/at", "status:/recentReceipts/0/outcome", "status:/recentReceipts/0/acknowledgedAt", "acknowledge:/acknowledgedAt"]
 ---
 <section data-design-component="dispatch-note" aria-label="Alert receipt ledger">

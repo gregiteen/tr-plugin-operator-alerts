@@ -24,7 +24,8 @@ export function decodePushKey(value, length) {
 }
 
 function httpsUrl(value) {
-  if (typeof value !== 'string' || value.length > 4096) throw new Error('Invalid HTTPS URL');
+  if (typeof value !== 'string' || value.length > 4096 || !/^https:\/\/[^/\\?#\s]/i.test(value) ||
+      /[\\\s]/.test(value)) throw new Error('Invalid HTTPS URL');
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('Invalid HTTPS URL');
   return url;
@@ -72,14 +73,14 @@ function parseSubscription(input, origins) {
 
 export function pushSubscriptionStore(home = process.env.TR_NOTIFY_HOME || path.join(os.homedir(), '.total-recall', 'notifications')) {
   const open = () => new PluginStateStore(path.join(home, 'web-push-subscriptions.json'), 'operator-alerts');
-  function update(change) {
+  async function update(change) {
     for (let attempt = 0; ; attempt++) {
       const store = open();
       const rows = store.read([]);
       const { result, changed } = change(rows);
       if (!changed) return result;
       try {
-        store.write(rows);
+        await store.writeInProcess(rows);
         return result;
       } catch (error) {
         if (attempt === 4 || !error.message.includes('version conflict')) throw error;

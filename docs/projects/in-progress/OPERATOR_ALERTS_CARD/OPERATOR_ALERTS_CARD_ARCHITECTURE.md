@@ -46,6 +46,16 @@ Channel selection and credential references flow from validated native settings 
 
 Keep fixture evidence, installed-host behavior and any provider or device receipt distinguishable in status and acceptance records. See [capability requirements](OPERATOR_ALERTS_CARD_PRD.md#capability-acceptance-before-card-signoff).
 
+Keep the existing source/event/channel reservation key and recognize legacy keys. Store an attempt identifier, process owner and safe metadata before transport. Write the final row into the reservation before projecting it into the append-only ledger. Replay the projection by attempt ID under the native store's idempotency contract before replacing a retryable reservation. Read-only status can show an interrupted or unprojected attempt. Reconciliation uses the same version checks, refuses an active owner, records the operator's terminal-only evidence reference, and leaves ambiguous or partially accepted submissions blocked until an operator verifies the outcome. A confirmed rejection permits a new explicit send.
+
+Local checks and sends share credential and destination validation. On the Mac, the local dry check uses the sender's read-only authorization diagnostic. Provider-specific incoming webhooks restrict destinations to their documented HTTPS endpoint families. A generic webhook uses a URL explicitly selected through Auth. Redacted status exposes check and receipt classifications without private delivery identifiers.
+
+Use the same config reader for optional project configuration and caller-selected configuration. Only the optional layer permits a missing file. For Web Push, resolve the 201 Location as an HTTP URI reference against the destination and verify it names an HTTPS resource. The adapter neither follows nor returns the URL.
+
+Use the verified Total Recall host modules to resolve referencing project identity. The installed plugin command keeps each credential read within its process, using the Auth plugin's host store and app binding resolver. Cache repeated references within one dispatch or dry check. The terminal-only paired-device commands keep their existing Auth CLI path.
+
+Await the native kernel's existing compare-and-swap mutation from the async command and router paths. Preserve the stored documents, revision checks and response shapes for decisions, acknowledgements, enrollment and responder settings.
+
 ## Native Home boundary
 
 The sandboxed `tr-operator-alerts-home` element calls the host bridge with `status`. The CLI reads the current authored channel names and an allowlisted receipt projection. The operator may ask for `status --check` to invoke the existing adapters in dry-run mode. Those results contribute channel names and readiness states only. Full results from `send`, `test`, `config` and `log` are sensitive terminal output. A status failure returns a generic error before it reaches the host bridge.
@@ -79,5 +89,7 @@ The native open argument is `vibebrain-remote://operator-alerts/incident/<opaque
 The native client resolves Operator Alerts through the plugin registry and mounts its declared Home in the existing WebKit bridge. Pass the opaque ID as a typed mount input to that Home only. Keep exact detail independent of the current page and set the matching review state. Show an unavailable detail when a valid ID is stale. Keep absolute HTTPS producer destinations without URL credentials as explicit secondary links. No review, dispatch, or source navigation occurs on open. The URL contains no server selector, file path, producer destination, or alert text.
 
 Resolve `terminal-notifier` in the configured process PATH and support the standard Homebrew binary locations for launch agents with a short PATH. Check `-version` and require the UserNotifications-based 3.x sender or later. Provision the official 3.1.0 Homebrew package on this Mac. Run `-open` with a separate URL argument and the opaque incident group. Report a missing or failed sender as a desktop route failure. Existing Linux delivery and other channels retain their existing entry points.
+
+The Remote owner surfaces a local unavailable state for a malformed ID on the recognized incident route before attempting lookup. Only successfully parsed opaque IDs enter the registry command or WebKit mount. Unrelated routes continue to be ignored by the incident handler.
 
 Existing async delivery and responder operations await the native `executePluginState` mutation in process. Retain the kernel’s version checks, mutation guard, ledger and recovery behavior. Existing synchronous callers keep the host store interface.

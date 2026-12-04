@@ -20,6 +20,7 @@
     "LICENSE",
     "auth-client.mjs",
     "notify-core.mjs",
+    "dispatch-journal.mjs",
     "push-auth.mjs",
     "push-cli.mjs",
     "push-http.mjs",

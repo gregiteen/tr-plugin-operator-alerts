@@ -16,9 +16,14 @@ const states = {
   duplicate: 'Duplicate',
   suppressed: 'Suppressed',
   'dry-run': 'Dry run passed',
+  unsupported: 'Unsupported route',
+  unconfigured: 'Route unavailable',
+  unknown: 'Outcome unknown',
+  rejected: 'Rejected',
+  partial: 'Partially accepted',
 };
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const needsAttention = row => row.outcome === 'unknown' || row.status === 'failed' || row.status === 'pending';
+const needsAttention = row => row.outcome === 'unknown' || row.status === 'failed' || row.status === 'pending' || row.persistence === 'unverified';
 const fromHost = response => typeof response === 'string' ? JSON.parse(response) : response;
 const channelName = channel => Object.hasOwn(channels, channel) ? channels[channel] : 'Unknown route';
 const stateName = state => Object.hasOwn(states, state) ? states[state] : 'Unavailable';
@@ -488,7 +493,7 @@ export class OperatorAlertsHome extends HTMLElement {
       const channel = document.createElement('strong');
       channel.textContent = channelName(row.channel);
       const result = document.createElement('span');
-      result.textContent = stateName(row.status);
+      result.textContent = stateName(row.reason || row.status);
       if (row.status !== 'dry-run') item.className = 'notice';
       item.append(channel, result);
       return item;
@@ -535,9 +540,14 @@ export class OperatorAlertsHome extends HTMLElement {
     channel.textContent = channelName(row.channel);
     const outcome = document.createElement('span');
     outcome.className = 'badge state';
-    outcome.textContent = row.outcome === 'unknown' ? 'Outcome unknown' : stateName(row.status);
+    outcome.textContent = stateName(row.outcome || row.status);
     heading.append(channel, outcome);
     evidence.append(heading);
+    if (row.persistence === 'unverified') {
+      const persistence = document.createElement('span');
+      persistence.textContent = 'Receipt recording incomplete';
+      evidence.append(persistence);
+    }
     if (row.at && Number.isFinite(Date.parse(row.at))) evidence.append(timestamp(row.at));
     item.append(evidence);
     if (row.acknowledgedAt) {

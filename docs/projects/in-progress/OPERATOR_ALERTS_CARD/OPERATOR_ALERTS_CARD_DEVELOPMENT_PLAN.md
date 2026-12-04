@@ -42,6 +42,14 @@ This sequence governs final acceptance for both capability and card work. See th
 2. Verify clean installed CLI/card parity and separately authorized live channel acceptance and recipient delivery. Keep provider request IDs, event keys and redacted evidence so retries and restore are reviewable.
 3. Record exact revision, package/install identity, actual Mac mini test and contract-check output, and any permitted live verification evidence. Render and verify the card after its underlying operations pass.
 
+Align CLI effects and private arguments, separate log reads from settings, and run each route's offline validation before reporting readiness. Harden provider response validation and add private reconciliation and Home outcome labels. Exercise cross-process reservation, process death during submission, missing ledger projection, definitive rejection and malformed provider success. Run the configured full tier in the assigned Mac mini checkout, validate creator Home, and inspect and install the offline package in an isolated owner registry for CLI and Home checks. Verify the existing native fixture without regenerating it. Record the physical-click result only if the parent observes selection in the installed app.
+
+Recover the source-matched RUN checkpoint in the assigned checkout. Verify that a missing explicit config stops before send and that Web Push treats a 201 with missing or invalid Location as uncertain. Rerun candidate gates and package checks after those changes. Preserve the current signed native bundle and record the earlier bundle's failed resource seal check before calling it a rollback target.
+
+Exercise Auth-bound readiness in the installed CLI and authenticated Home after replacing its nested CLI call. Preserve the same caller project binding and audit attribution. Verify the same failure and empty states and compare the served Home with the packaged bytes.
+
+Remove remaining worker startup from the affected async mutations. Rerun the complete gate with the current thresholds and the same enrollment, reply, review, responder and interruption coverage.
+
 ## Native Home replacement
 
 1. Add safe status and deliberate dry-run projection to the existing CLI. Preserve the original output contracts and declare them sensitive for the browser.
@@ -79,3 +87,4 @@ Author focused owner SSSS documents using the declared operation IDs and existin
 2. Register the narrow native scheme in the Remote bundle. Validate and accept it in the AppKit delegate, present the app window, and fetch the exact registry Home on the sender's local daemon using existing local or paired Auth. Keep the selection through normal pairing. Pass the ID to the Home mount and resolve it independently of the current page. Preserve registered project data isolation.
 3. Capture the exact sender argv with isolated fixtures. Open it via macOS in the staged native bundle against a real isolated daemon and legitimate pairing. Exercise compact and desktop windows, old and archived records, stale and malformed links, the secondary source, unchanged review state, and paging.
 4. Run the full Mac mini Alerts gates, creator Home validator, offline package inspection, Remote gates, native tests, and bundle verification. Preserve the linked source and installed native app as rollback targets. Record both candidates and activation status. Leave activation verification and the final physical body click to the parent.
+5. Resolve NAT-11 in the Remote owner as part of the paired integration review. Raise an unavailable state for a malformed incident route without submitting a lookup. Verify the installed native window for a stale valid ID and a malformed ID, and confirm neither case changes any incident's review state. Reuse the signed current pair as rollback evidence for subsequent RUN activation.

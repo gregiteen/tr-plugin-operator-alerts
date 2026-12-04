@@ -28,7 +28,6 @@ export async function sendWebPush({ title, message }, config, ctx, {
   store = pushSubscriptionStore(), authority = pushAuthority, fetchPush = fetch,
 } = {}) {
   const { origins, navigate } = pushSettings(config);
-  if (ctx.dry) return { dry: true };
   const rows = store.list();
   if (!rows.length) throw new Error('No devices are subscribed to Web Push.');
   let auth;
@@ -42,16 +41,33 @@ export async function sendWebPush({ title, message }, config, ctx, {
   const vapidDetails = await loadPushKeys(auth.readSecret);
   const payload = JSON.stringify({ web_push: 8030, notification: { title, body: message, navigate } });
   if (Buffer.byteLength(payload) > 3993) throw new Error('The Web Push notification is too large.');
+  const encoding = 'aes128gcm';
 
-  async function deliver(row) {
+  function prepare(row) {
     if (row.expirationTime !== null && row.expirationTime <= Date.now()) return 'gone';
     if (!activeDevices.has(row.device_id) || row.applicationKey !== vapidDetails.publicKey) return 'failed';
     try {
       const endpoint = approvedEndpoint(row.endpoint, origins);
-      const encoding = 'aes128gcm';
       const { cipherText } = encrypt(row.keys.p256dh, row.keys.auth, payload, encoding);
       const { publicKey, privateKey, subject } = vapidDetails;
       const headers = getVapidHeaders(new URL(endpoint).origin, subject, publicKey, privateKey, encoding);
+      return { endpoint, headers, cipherText };
+    } catch { return 'failed'; }
+  }
+
+  if (ctx.dry) {
+    const routes = rows.map(prepare);
+    if (!routes.some(route => typeof route === 'object') || routes.includes('failed')) {
+      throw new Error('One or more Web Push device routes are unavailable.');
+    }
+    return { dry: true };
+  }
+
+  async function deliver(row) {
+    const route = prepare(row);
+    if (typeof route === 'string') return route;
+    const { endpoint, headers, cipherText } = route;
+    try {
       ctx.attempted = true;
       const response = await fetchPush(endpoint, {
         method: 'POST',
@@ -62,33 +78,51 @@ export async function sendWebPush({ title, message }, config, ctx, {
       // The service response body is never exposed in receipts.
       await response.body?.cancel().catch(() => {});
       if (response.status === 404 || response.status === 410) return 'gone';
-      return response.ok ? 'accepted' : 'failed';
+      if (response.status === 201) {
+        const location = response.headers.get('location');
+        if (!location || /[\s\\]/.test(location)) return 'unknown';
+        const resource = new URL(location, endpoint);
+        return resource.protocol === 'https:' && !resource.username && !resource.password && !resource.hash
+          ? 'accepted' : 'unknown';
+      }
+      return response.status >= 400 && response.status < 500 && ![408, 409].includes(response.status) ? 'rejected' : 'unknown';
     } catch {
-      return 'failed';
+      return 'unknown';
     }
   }
 
   const gone = [];
   let accepted = 0;
   let failed = 0;
+  let uncertain = 0;
+  let rejected = 0;
   for (let i = 0; i < rows.length; i += 8) {
     const batch = rows.slice(i, i + 8);
     const outcomes = await Promise.all(batch.map(deliver));
     for (const [index, status] of outcomes.entries()) {
       if (status === 'accepted') accepted++;
       else if (status === 'gone') gone.push(batch[index]);
-      else failed++;
+      else {
+        failed++;
+        if (status === 'unknown') uncertain++;
+        if (status === 'rejected') rejected++;
+      }
     }
   }
+  const counts = { accepted: accepted > 0, accepted_count: accepted, failed };
+  const outcome = uncertain ? 'unknown' : accepted ? 'partial' : rejected || ctx.attempted ? 'rejected' : undefined;
+  const failure = {
+    status: 'failed', ...(outcome ? { outcome } : {}),
+    error: accepted ? 'Some Web Push submissions failed or could not be verified.' : 'No Web Push submission was confirmed.',
+  };
   try {
-    const removed = store.removeGone(gone);
+    const removed = await store.removeGone(gone);
     if (!accepted || failed) {
-      return { status: 'failed', accepted: accepted > 0, delivered: accepted, failed, removed,
-        error: accepted ? 'Some Web Push deliveries failed.' : 'No Web Push delivery was accepted.' };
+      return { ...counts, removed, ...failure };
     }
-    return { accepted: true, delivered: accepted, failed, removed };
+    return { ...counts, removed };
   } catch {
-    return { status: 'failed', accepted: accepted > 0, delivered: accepted, failed,
+    return { ...counts, ...(!accepted || failed ? failure : {}),
       persistence: 'unverified', error: 'Could not remove expired Web Push subscriptions.' };
   }
 }

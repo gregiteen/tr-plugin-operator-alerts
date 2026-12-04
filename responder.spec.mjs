@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-vi.mock('./auth-client.mjs', () => ({ readAuthSecret: vi.fn(() => 'auth-fixture-key') }));
+vi.mock('./auth-client.mjs', async load => {
+  const readAuthSecret = vi.fn(() => '123:auth-fixture-key');
+  return { ...await load(), readAuthSecret, readHostedAuthSecret: readAuthSecret };
+});
 let home;
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'responder-'));
@@ -71,7 +74,7 @@ describe('responder decisions', () => {
 describe('respondToAlert', () => {
   it('starts one detached runner per condition and records every decision', async () => {
     const { respondToAlert, writeResponderConfig, readResponderLog, recordStore, conditionKey } = await import('./responder.mjs');
-    writeResponderConfig({ enabled: true });
+    await writeResponderConfig({ enabled: true });
     const spawn = fakeSpawn();
     const first = await respondToAlert(alert, { spawn, now });
     const second = await respondToAlert({ ...alert, eventId: 'e-2' }, { spawn, now: now + 1000 });
@@ -88,7 +91,7 @@ describe('respondToAlert', () => {
 
   it('a dry run decides without starting or recording anything', async () => {
     const { respondToAlert, writeResponderConfig, readResponderLog } = await import('./responder.mjs');
-    writeResponderConfig({ enabled: true });
+    await writeResponderConfig({ enabled: true });
     const spawn = fakeSpawn();
     expect(await respondToAlert(alert, { spawn, dry: true, now })).toMatchObject({ status: 'dispatching', dry: true });
     expect(spawn).not.toHaveBeenCalled();
@@ -97,7 +100,7 @@ describe('respondToAlert', () => {
 
   it('reports a failure instead of throwing', async () => {
     const { respondToAlert, writeResponderConfig } = await import('./responder.mjs');
-    writeResponderConfig({ enabled: true });
+    await writeResponderConfig({ enabled: true });
     const row = await respondToAlert(alert, { spawn: () => { throw new Error('spawn refused'); }, now });
     expect(row).toMatchObject({ status: 'failed', error: 'spawn refused' });
   });
@@ -107,12 +110,12 @@ describe('send and runner', () => {
   it('a delivered alert is offered to the responder; delivery rows are unchanged', async () => {
     const { writeResponderConfig, readResponderLog } = await import('./responder.mjs');
     const { sendNotification } = await import('./notify-core.mjs');
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ ok: true, result: { message_id: 7 } }), { status: 200 }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ ok: true, result: { message_id: 7, chat: { id: 12345 } } }), { status: 200 }));
     const config = { telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345' } };
     const off = await sendNotification({ title: 't', message: 'm', config, eventId: 'a' });
     expect(off.response.status).toBe('disabled');
     expect(JSON.parse(JSON.stringify(off))).toEqual([expect.objectContaining({ channel: 'telegram', status: 'accepted' })]);
-    writeResponderConfig({ enabled: true, skip_sources: ['quiet-source'] });
+    await writeResponderConfig({ enabled: true, skip_sources: ['quiet-source'] });
     const skipped = await sendNotification({ title: 't', message: 'm', config, eventId: 'b', source: 'quiet-source' });
     expect(skipped.response.status).toBe('skipped');
     const optedOut = await sendNotification({ title: 't', message: 'm', config, eventId: 'c', respond: false });
@@ -134,7 +137,7 @@ describe('send and runner', () => {
   it('the runner picks a harness, starts the agent and records the live job', async () => {
     const { respondToAlert, writeResponderConfig, recordPath, conditionKey, readResponderLog } = await import('./responder.mjs');
     const { runResponse } = await import('./responder-run.mjs');
-    writeResponderConfig({ enabled: true, workspace: '/srv/work', max_budget_usd: 2 });
+    await writeResponderConfig({ enabled: true, workspace: '/srv/work', max_budget_usd: 2 });
     await respondToAlert(alert, { spawn: fakeSpawn(), now });
     const run = harness({
       route: { ok: true, selected: 'codex' },
@@ -162,7 +165,7 @@ describe('send and runner', () => {
     const repo = path.join(fs.realpathSync(home), 'owning-repo');
     fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
     const incident = { ...alert, cwd: repo };
-    writeResponderConfig({ enabled: true, allow_verified_deploys: true, workspace: '/srv/work' });
+    await writeResponderConfig({ enabled: true, allow_verified_deploys: true, workspace: '/srv/work' });
     await respondToAlert(incident, { spawn: fakeSpawn(), now });
     const run = harness({ route: { selected: 'codex' }, dispatch: { job: 'job-10' }, watch: { status: { state: 'running' } } });
     const outcome = await runResponse(recordPath(conditionKey(incident)), { run, settleMs: 0 });
@@ -175,7 +178,7 @@ describe('send and runner', () => {
   it('a start that fails, or a job that dies at once, tells the operator once without a second agent', async () => {
     const { respondToAlert, writeResponderConfig, recordPath, conditionKey, RESPONDER_SOURCE, decide, readResponderConfig, recordStore } = await import('./responder.mjs');
     const { runResponse } = await import('./responder-run.mjs');
-    writeResponderConfig({ enabled: true });
+    await writeResponderConfig({ enabled: true });
     const file = recordPath(conditionKey(alert));
     await respondToAlert(alert, { spawn: fakeSpawn(), now });
     const notify = vi.fn(async () => []);
@@ -204,7 +207,7 @@ describe('send and runner', () => {
       status: 'dispatched', agent: 'claude', job: 'job-k', tried: [{ agent: 'codex', error: 'model is not supported' }],
     });
     expect(notify).toHaveBeenCalledTimes(2);
-    writeResponderConfig({ cooldown_hours: 0.0001, max_per_hour: 20 });
+    await writeResponderConfig({ cooldown_hours: 0.0001, max_per_hour: 20 });
     const none = harness({ route: { ok: true, selected: null } });
     await respondToAlert(alert, { spawn: fakeSpawn(), now: now + 2000 });
     expect((await runResponse(file, { run: none, notify, settleMs: 0 })).error).toBe('Metaharness selected no harness for this alert');

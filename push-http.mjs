@@ -4,14 +4,15 @@ export const PUSH_PATH = '/api/operator-alerts/push';
 
 export function mountPushRoutes(router, { requireAuth, requireScope, keys, config, store = pushSubscriptionStore() }) {
   function route(action) {
-    return (req, res) => {
+    return async (req, res) => {
       res.set('Cache-Control', 'no-store');
       try {
         // Only the Auth middleware may bind a credential to a device.
         const deviceId = req.auth?.device_id;
         if (!isDeviceId(deviceId)) throw new PushRequestError(403, 'A paired device credential is required.');
         if (Object.keys(req.query ?? {}).length) throw new PushRequestError(400, 'Unexpected Web Push arguments.');
-        const [status, result] = action(req, deviceId);
+        const [status, pending] = action(req, deviceId);
+        const result = await pending;
         return res.status(status).json({ ok: true, ...result });
       } catch (error) {
         if (error instanceof PushRequestError) return res.status(error.status).json({ ok: false, error: error.message });

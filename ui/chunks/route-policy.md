@@ -7,7 +7,7 @@ description: Identify the configured channels and the Auth owner for private rou
 timestamp: "2026-11-08T10:00:00Z"
 intents: [list configured alert channels, review alert routing settings, manage notification credential references]
 surfaces: [page, right]
-operations: [config, status]
+operations: [config, config-set, status]
 data: ["status:/authOwner", "status:/configuredChannels"]
 ---
 <section data-design-component="dispatch-note" aria-label="Alert routing policy">

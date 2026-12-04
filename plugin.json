@@ -54,20 +54,61 @@
       },
       {
         "name": "test",
-        "description": "Dry-run every configured channel",
+        "description": "Check selected or configured routes without submitting a notification",
         "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "channels", "flag": "--channels", "type": "string", "label": "Channel IDs" },
+          { "name": "config", "flag": "--config", "type": "string", "label": "Local configuration path" }
+        ],
         "sensitive_output": true
       },
       {
         "name": "config",
-        "description": "Read merged settings or save channel settings through SSSS",
+        "description": "Read merged notification settings",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "config", "flag": "--config", "type": "string", "label": "Local configuration path" }
+        ],
+        "sensitive_output": true
+      },
+      {
+        "name": "config-set",
+        "description": "Save a channel's settings through SSSS",
         "effect": "write",
+        "output": "json",
+        "terminal_only": true,
+        "args": [
+          { "name": "channel", "type": "string", "positional": true, "required": true, "label": "Channel ID" },
+          { "name": "settings", "type": "string", "positional": true, "required": true, "label": "Channel settings JSON" }
+        ],
         "sensitive_output": true
       },
       {
         "name": "log",
         "description": "Recent sends from the ledger",
         "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "limit", "flag": "--limit", "type": "number", "label": "Number of ledger rows" }
+        ],
+        "sensitive_output": true
+      },
+      {
+        "name": "reconcile",
+        "description": "Repair a dispatch receipt or record evidence for an uncertain submission",
+        "effect": "write",
+        "output": "json",
+        "terminal_only": true,
+        "args": [
+          { "name": "eventId", "flag": "--event-id", "type": "string", "label": "Producer event ID", "required": true },
+          { "name": "channel", "flag": "--channel", "type": "string", "label": "Channel ID", "required": true },
+          { "name": "source", "flag": "--source", "type": "string", "label": "Producer source" },
+          { "name": "outcome", "flag": "--outcome", "type": "choice", "options": ["accepted", "rejected"], "label": "Verified provider outcome" },
+          { "name": "evidence", "flag": "--evidence", "type": "string", "label": "Private evidence reference" },
+          { "name": "providerId", "flag": "--provider-id", "type": "string", "label": "Provider receipt ID" }
+        ],
         "sensitive_output": true
       },
       {
