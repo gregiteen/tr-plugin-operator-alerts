@@ -76,3 +76,5 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 - 2026-12-04T17:49Z — Codex. Verified alerts AR-05 through AR-07 and recorded the lifecycle repair, retry policy and live verification plan. Evidence came from responder receipts on the Mini and cloud, the cloud runner process check and Metaharness job `mx98lj3g-711b5ec9`.
 
 - 2026-12-04T18:25Z — Codex. The full Mini gate passed with zero findings, run `77253302-7c71-43a5-9227-17917bb70bb4`. The installed reconciler attached exact held Metaharness jobs to the original OpenWiki, AI Models and Hermes alert records. The previous calendar job returned a terminal turn-limit failure and entered retry. Terminal incident resolution and cloud adoption remain to be verified.
+
+- 2026-12-04T18:43Z — The cloud reconciler recovered the previously abandoned publishing alert into exact Metaharness job `request-4685510d6f41549f94e3fe7e499ed4ea`. The job is still capacity-held. Added verification for rotation under rate limits and recovery of an unattended stall.

@@ -71,11 +71,20 @@ export function observeResponseJob(job, { run = spawnSync, env = process.env, re
   if (!reply?.status?.state) return { state: 'unknown' };
   const state = reply.status.state;
   const terminal = TERMINAL.has(state) || reply.job?.finished === true;
+  if (!terminal && state === 'stalled' && reply.job?.id === job && Array.isArray(reply.waiting)) {
+    return { state, lastEventAt: reply.status.last_event_at, waiting: reply.waiting.length };
+  }
   if (!terminal) return { state };
   const outcome = reply.outcome ?? reply.status.result;
   return { state, terminal, ok: outcome?.ok ?? reply.job?.ok, structured: outcome?.structured,
     failureKind: outcome?.failureKind, error: typeof outcome?.error === 'string' ? outcome.error.slice(0, 300)
       : reason('job', observed.result, reply) };
+}
+
+export function stopResponseJob(job, { run = spawnSync, env = process.env } = {}) {
+  if (!/^[a-z0-9-]{1,120}$/.test(job)) return false;
+  const { ok, reply } = harnessRunner(run, env, 5_000)(['cancel', job, '--json']);
+  return ok && reply?.ok === true;
 }
 
 /** Reserve the exact job before launch so a dead runner can never hide a live job. */

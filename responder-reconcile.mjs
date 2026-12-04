@@ -1,12 +1,14 @@
 import { decide, DISPATCH_LEASE_MS, listResponses, MAX_RESPONSE_ATTEMPTS, newAttempt, readResponderConfig,
   readResponderLog, recordPath, recordStore, respondToAlert, responseReceipt, RESPONDER_SOURCE,
   RETRY_DELAY_MS, saveResponse, startRunner } from './responder.mjs';
-import { observeResponseJob } from './responder-run.mjs';
+import { observeResponseJob, stopResponseJob } from './responder-run.mjs';
 
 const HOUR_MS = 60 * 60 * 1000;
 const LEGACY_REPLAY_MS = 24 * HOUR_MS;
 const TRACKED = new Set(['dispatching', 'dispatched', 'failed', 'retrying', 'blocked']);
 const heldJobId = error => /^Job (request-[a-f0-9]{32}) is held for host capacity\b/.exec(error ?? '')?.[1];
+const unattended = (observation, now) => observation.state === 'stalled' && observation.waiting === 0 &&
+  now - Date.parse(observation.lastEventAt) >= DISPATCH_LEASE_MS;
 
 function retry(record, at, error, state) {
   const attempts = record.attempts ?? 1;
@@ -41,7 +43,7 @@ function retainedAlert(record, loadIncident) {
 
 /** Inspect existing response jobs before making another admission decision. */
 export async function reconcileResponses({ eventId, dry = false, now = Date.now(), observe = observeResponseJob,
-  spawn, notify, limit = 8 } = {}) {
+  stop = stopResponseJob, spawn, notify, limit = 8 } = {}) {
   const config = readResponderConfig();
   const rows = readResponderLog();
   const records = listResponses().filter(record => !record.decision_reply && !record.incident?.operatorReply);
@@ -59,17 +61,33 @@ export async function reconcileResponses({ eventId, dry = false, now = Date.now(
 
   async function reconcile(record) {
     const file = recordStore(record.key);
-    const current = file.read(null);
+    let current = file.read(null);
     if (!current || current.at !== record.at || current.status !== record.status) {
       return append({ key: record.key, event_id: record.event_id, status: 'already-updated' });
     }
     const report = (status, extra) => append({ ...responseReceipt(current), status, ...extra });
+    const checked = async (status, extra) => {
+      if (!dry) await file.writeInProcess({ ...current, checked_at: at });
+      return report(status, extra);
+    };
     if (!TRACKED.has(current.status) || current.notification_at) return report(current.status);
 
     if (current.status === 'dispatching' && now - Date.parse(current.at) < DISPATCH_LEASE_MS) return report('dispatching');
 
     if (current.status === 'dispatching' || current.status === 'dispatched') {
-      const observation = current.job ? await observe(current.job) : { state: 'missing' };
+      let observation = current.job ? await observe(current.job) : { state: 'missing' };
+      if (config.enabled && !observation.terminal && unattended(observation, now)) {
+        if (dry) return report(current.status, { observed_state: observation.state, recovery: 'would-stop-stalled-job' });
+        observation = await observe(current.job);
+        if (!observation.terminal && unattended(observation, now)) {
+          current = { ...current, stop_requested_at: current.stop_requested_at || at };
+          await file.writeInProcess(current);
+          await stop(current.job);
+          observation = await observe(current.job);
+          // A missing or unreadable receipt after a stop request is uncertain. Wait for terminal evidence.
+          if (!observation.terminal) return checked(current.status, { observed_state: observation.state, recovery: 'stop-unconfirmed' });
+        }
+      }
       if (observation.terminal) {
         const next = terminal(current, observation, at);
         if (!dry && eventId && next.status === 'retrying') next.retry_at = at;
@@ -78,13 +96,18 @@ export async function reconcileResponses({ eventId, dry = false, now = Date.now(
       }
       const expired = now - Date.parse(current.at) >= DISPATCH_LEASE_MS;
       if (observation.state === 'missing' && expired) {
+        if (current.stop_requested_at) {
+          if (now - Date.parse(current.stop_requested_at) < DISPATCH_LEASE_MS) return checked(current.status, { recovery: 'stop-unconfirmed' });
+          const next = { ...current, status: 'blocked', state: 'missing', finished_at: at,
+            error: 'The stopped job has no terminal receipt. Verify any previous effects before retrying.' };
+          return append(dry ? responseReceipt(next) : await saveResponse(file, next));
+        }
         const next = retry(current, at, 'The dispatch lease expired without a Metaharness job', observation.state);
         if (!dry && eventId && next.status === 'retrying') next.retry_at = at;
         append(dry ? responseReceipt(next) : await saveResponse(file, next));
         return !dry && eventId && next.status === 'retrying' ? reconcile(next) : next;
       }
-      if (!dry) await file.writeInProcess({ ...current, checked_at: at });
-      return report(current.status, { observed_state: observation.state });
+      return checked(current.status, { observed_state: observation.state });
     }
 
     if (current.status === 'blocked') {
@@ -122,14 +145,14 @@ export async function reconcileResponses({ eventId, dry = false, now = Date.now(
         const next = selected.outcome.terminal ? terminal(adopted, selected.outcome, at) : adopted;
         return append(dry ? responseReceipt(next) : await saveResponse(file, next));
       }
-      if (unknown) return report(current.status, { job: unknown.job, observed_state: 'unknown' });
+      if (unknown) return checked(current.status, { job: unknown.job, observed_state: 'unknown' });
     }
     if (!eventId && (current.status === 'failed' ? now < readyAt + RETRY_DELAY_MS : now < readyAt)) {
-      return report(current.status);
+      return checked(current.status);
     }
     const alert = retainedAlert(current, responseIncident);
     const decision = decide({ alert, config, rows: [...readResponderLog(), ...records.map(({ job }) => ({ job }))], now });
-    if (decision.status !== 'dispatching') return report(current.status, { admission: decision.status, reason: decision.reason });
+    if (decision.status !== 'dispatching') return checked(current.status, { admission: decision.status, reason: decision.reason });
     const attempts = current.attempts ?? (current.status === 'failed' ? 1 : 0);
     if (attempts >= MAX_RESPONSE_ATTEMPTS) {
       const next = { ...current, status: 'blocked', finished_at: at };

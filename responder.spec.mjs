@@ -236,6 +236,51 @@ describe('send and runner', () => {
 });
 
 describe('response reconciliation', () => {
+  it('moves an unattended stall to retry only after Metaharness confirms termination', async () => {
+    const { respondToAlert, writeResponderConfig, recordStore, conditionKey, DISPATCH_LEASE_MS } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    writeResponderConfig({ enabled: true });
+    const spawn = fakeSpawn();
+    await respondToAlert(alert, { now, spawn });
+    const file = recordStore(conditionKey(alert));
+    file.write({ ...file.read(null), status: 'dispatched', job: 'stalled-job' });
+    const stalled = { state: 'stalled', lastEventAt: new Date(now).toISOString() };
+    const stop = vi.fn();
+    const at = now + DISPATCH_LEASE_MS + 1;
+    await reconcileResponses({ now: at, spawn, stop, observe: () => ({ ...stalled, waiting: 1 }) });
+    expect(stop).not.toHaveBeenCalled();
+    const observe = vi.fn().mockReturnValueOnce({ ...stalled, waiting: 0 })
+      .mockReturnValueOnce({ ...stalled, waiting: 0 }).mockReturnValueOnce({ state: 'unknown' });
+    const pending = await reconcileResponses({ now: at + 1, spawn, stop, observe });
+    expect(stop).toHaveBeenCalledWith('stalled-job');
+    expect(pending.results[0]).toMatchObject({ status: 'dispatched', recovery: 'stop-unconfirmed' });
+    expect(spawn).toHaveBeenCalledTimes(1);
+    const missing = await reconcileResponses({ now: at + 2, spawn, stop, observe: () => ({ state: 'missing' }) });
+    expect(missing.results[0]).toMatchObject({ status: 'dispatched', recovery: 'stop-unconfirmed' });
+    const terminal = await reconcileResponses({ now: at + 3, spawn, stop,
+      observe: () => ({ state: 'cancelled', terminal: true, ok: false }) });
+    expect(terminal.results[0]).toMatchObject({ status: 'retrying', state: 'cancelled', job: 'stalled-job', event_id: alert.eventId });
+    expect(spawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('rotates rate-limited retries behind other tracked incidents', async () => {
+    const { respondToAlert, writeResponderConfig, recordStore, conditionKey } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    const spawn = fakeSpawn();
+    writeResponderConfig({ enabled: true, max_per_hour: 1 });
+    const running = { ...alert, title: 'An active incident', eventId: 'running-event' };
+    await respondToAlert(running, { now: now + 1000, spawn });
+    const active = recordStore(conditionKey(running));
+    active.write({ ...active.read(null), status: 'dispatched', job: 'active-job' });
+    await respondToAlert(alert, { now, spawn });
+    const first = await reconcileResponses({ now: now + 2000, limit: 1 });
+    expect(first.results[0]).toMatchObject({ event_id: alert.eventId, admission: 'rate-limited' });
+    const observe = vi.fn(() => ({ state: 'running' }));
+    const second = await reconcileResponses({ now: now + 3000, limit: 1, observe });
+    expect(second.results[0]).toMatchObject({ event_id: running.eventId, observed_state: 'running' });
+    expect(observe).toHaveBeenCalledWith('active-job');
+  });
+
   it('checks a started job to terminal proof and retries a turn-limit failure under the original event', async () => {
     const { respondToAlert, writeResponderConfig, recordStore, conditionKey } = await import('./responder.mjs');
     const { reconcileResponses } = await import('./responder-reconcile.mjs');

@@ -47,3 +47,5 @@ Audit complete; baseline suite 18/18.
 # Per-plugin status and failure evidence (2026-12-01)
 
 Deliver the shared status command and owner-attributed receipts in Operator Alerts first. Verify source failures, duplicate delivery, missing evidence and old receipts. Check the scheduled failure handoff through the existing Automations and Metaharness plugin interfaces and identify producer gaps per installed plugin. Roll out gated releases through their owners, then verify across the actual brains.
+
+Test fair inspection under rate limits and recovery of an exact unattended stall. Keep the same incident and require confirmed termination before another attempt.

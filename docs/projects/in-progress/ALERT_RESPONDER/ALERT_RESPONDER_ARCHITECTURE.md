@@ -64,3 +64,5 @@ alerts send ──> sendNotification (deliver, ledger, history)        notify-co
 # Per-plugin status and failure evidence (2026-12-01)
 
 Keep reporting and delivery in Operator Alerts. Read the installed plugin library and Automations outcomes through their supported interfaces. Keep origin and owner distinct on scheduler events so existing responder ownership checks still apply. Reuse the delivery and responder ledgers and redact untrusted output and private details. Never invoke arbitrary plugin operations as a status check.
+
+Update the observation timestamp when admission defers a retry. Recheck the exact stalled job for recent activity and an operator wait, then use Metaharness cancellation and require a terminal receipt before retry.

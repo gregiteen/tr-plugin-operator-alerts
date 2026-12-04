@@ -72,3 +72,5 @@ Alert messages carry output tails from failed commands (`tr-plugin-automations/s
 # Per-plugin status and failure evidence (2026-12-01)
 
 The installed local library lists 43 plugins. Forty-two expose a callable status, health or doctor operation, 39 declare a default manifest status, 14 declare scheduled tasks, and five have an alert manifest. Automations already reports source-owned task outcomes and escalates persistent failures through Operator Alerts. Its scheduler calls alerts with `source=automations` and an owner-specific incident identity. Successful channel receipts currently omit the source. An alert declaration and the presence of an installed plugin do not establish runtime health or failure delivery.
+
+AR-08. A rate-limited retry did not move its observation cursor, so deferred rows could starve later observations. A live Metaharness job with an enduring stall also had no recovery transition.
