@@ -43,6 +43,16 @@ describe('responder decisions', () => {
     expect(decide({ alert, config: on, rows: rows.map((r) => ({ ...r, at: new Date(now - 2 * 3600_000).toISOString() })), now }).status).toBe('dispatching');
   });
 
+  it('retries a condition whose runner died before recording its outcome', async () => {
+    const { decide, DISPATCH_LEASE_MS } = await import('./responder.mjs');
+    // Inside the lease the runner may still be working, so the condition is not restarted.
+    expect(decide({ alert, config: on, record: { status: 'dispatching', at: new Date(now - 60_000).toISOString() }, now }).status).toBe('duplicate');
+    // Past the lease the runner is dead, so the alert is unanswered and is tried again.
+    expect(decide({ alert, config: on, record: { status: 'dispatching', at: new Date(now - DISPATCH_LEASE_MS - 1000).toISOString() }, now }).status).toBe('dispatching');
+    // A dispatched run still holds its cooldown, whatever its age.
+    expect(decide({ alert, config: on, record: { status: 'dispatched', at: new Date(now - DISPATCH_LEASE_MS - 1000).toISOString() }, now }).status).toBe('duplicate');
+  });
+
   it('keys a recurring monitor to one condition whatever its counters say', async () => {
     const { conditionKey } = await import('./responder.mjs');
     const a = conditionKey({ source: 'ai-models', title: 'Ecosystem Spend/Velocity Alert (1)' });

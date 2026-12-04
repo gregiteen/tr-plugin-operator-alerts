@@ -28,6 +28,10 @@ export const DEFAULT_CONFIG = Object.freeze({
 });
 const HOUR_MS = 60 * 60 * 1000;
 const STARTED = new Set(['dispatching', 'dispatched']);
+/* A detached runner records its outcome (or its failure) within this window. A record still
+ * 'dispatching' after it means the runner died before it could write (host restart, OOM,
+ * unreaped process), so the condition must not stay blocked for the whole cooldown. */
+export const DISPATCH_LEASE_MS = 15 * 60 * 1000;
 
 const home = () => process.env.TR_NOTIFY_HOME || path.join(os.homedir(), '.total-recall', 'notifications');
 const store = (name) => new PluginStateStore(path.join(home(), name), 'operator-alerts');
@@ -110,7 +114,11 @@ export function decide({ alert, config, record = null, rows = [], now = Date.now
   if (config.skip_sources.includes(alert.source)) return { status: 'skipped', reason: `source ${alert.source} is on the skip list` };
   if (scheduled && config.skip_sources.includes(scheduled.id)) return { status: 'skipped', reason: `owner ${scheduled.id} is on the skip list` };
   const last = Date.parse(record?.at);
-  if (record && STARTED.has(record.status) && Number.isFinite(last) && now - last < config.cooldown_hours * HOUR_MS) {
+  const fresh = Number.isFinite(last) && now - last < config.cooldown_hours * HOUR_MS;
+  // A 'dispatching' record past its lease means the runner died before recording its outcome,
+  // so the condition is still unanswered and the cooldown must not hold for the dead runner.
+  const leaseExpired = record?.status === 'dispatching' && Number.isFinite(last) && now - last >= DISPATCH_LEASE_MS;
+  if (record && STARTED.has(record.status) && fresh && !leaseExpired) {
     return { status: 'duplicate', reason: `an agent was started for this condition at ${record.at}` };
   }
   // Each start appends one 'dispatching' row; its later outcome row is the same start.
@@ -177,8 +185,24 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
     const decision = decide({ alert, config, record: prior, rows: readResponderLog(), now });
     if (dry) return { ...base, ...decision, dry: true };
     const row = { ...base, ...decision };
+    // A runner that died before recording its outcome is reported once, so a silent death
+    // becomes an operator-visible failure instead of an endless 'dispatching' record.
+    if (prior?.status === 'dispatching' && Number.isFinite(Date.parse(prior.at)) && now - Date.parse(prior.at) >= DISPATCH_LEASE_MS) {
+      const failed = { ...base, status: 'failed', error: 'The response runner did not report within its lease', failed_at: at };
+      record.write({ ...prior, status: 'failed', failed_at: at, error: failed.error });
+      ledger().append(failed);
+      try {
+        const { sendNotification } = await import('./notify-core.mjs');
+        await sendNotification({
+          title: `No agent started for: ${base.title}`.slice(0, 120),
+          message: 'The alert response runner stopped before reporting its outcome. A fresh attempt was started.',
+          eventId: `alert-responder-stale-${key.slice(0, 16)}-${at.slice(0, 10)}`,
+          source: RESPONDER_SOURCE, respond: false,
+        });
+      } catch { /* the decision must not fail because a notice could not be sent */ }
+    }
     if (decision.status === 'dispatching') {
-      await record.writeInProcess({
+      record.write({
         ...row, incident: { ...alert, at }, cwd: alert.cwd || null, workspace: config.workspace,
         allow_verified_deploys: config.allow_verified_deploys,
         max_turns: alert.operatorReply ? Math.min(config.max_turns, 8) : config.max_turns,
@@ -187,11 +211,11 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
       });
       row.runner_pid = startRunner(recordPath(key), spawn);
     }
-    if (decision.status !== 'disabled') await ledger().appendInProcess(row);
+    if (decision.status !== 'disabled') ledger().append(row);
     return row;
   } catch (error) {
     const row = { ...base, status: 'failed', error: String(error.message || error) };
-    try { if (!dry) await ledger().appendInProcess(row); } catch { /* the send already succeeded */ }
+    try { if (!dry) ledger().append(row); } catch { /* the send already succeeded */ }
     return row;
   }
 }
