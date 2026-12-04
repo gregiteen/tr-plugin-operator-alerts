@@ -164,6 +164,29 @@ describe('send and runner', () => {
     await expect(runResponse(file, { run, settleMs: 0 })).rejects.toThrow('No pending alert response');
   });
 
+  it('routes and dispatches a System Monitor alert as a repair on the routed exact model', async () => {
+    const { respondToAlert, writeResponderConfig, recordPath, conditionKey } = await import('./responder.mjs');
+    const { runResponse } = await import('./responder-run.mjs');
+    writeResponderConfig({ enabled: true, workspace: '/srv/work' });
+    const monitor = { ...alert, source: 'system-monitor', eventId: 'sm-1', title: 'Disk space low on mac-mini' };
+    await respondToAlert(monitor, { spawn: fakeSpawn(), now });
+    const run = harness({
+      route: { ok: true, selected: 'claude', model: 'claude-opus-5-5', candidates: [{ harness: 'codex', model: 'gpt-6.2-sol' }] },
+      dispatch: { ok: true, job: 'job-r' }, watch: { status: { state: 'running' } },
+    });
+    expect(await runResponse(recordPath(conditionKey(monitor)), { run, settleMs: 0 })).toMatchObject({ status: 'dispatched', agent: 'claude' });
+    expect(run.mock.calls[0][1]).toEqual(expect.arrayContaining(['--role', 'repair']));
+    expect(JSON.parse(run.mock.calls[1][2].input)).toMatchObject({ agent: 'claude', model: 'claude-opus-5-5', role: 'repair', priority: 'critical' });
+
+    // Other alerts carry no repair role.
+    writeResponderConfig({ enabled: true, workspace: '/srv/work' });
+    await respondToAlert(alert, { spawn: fakeSpawn(), now });
+    const plain = harness({ route: { ok: true, selected: 'codex' }, dispatch: { ok: true, job: 'job-p' }, watch: { status: { state: 'running' } } });
+    await runResponse(recordPath(conditionKey(alert)), { run: plain, settleMs: 0 });
+    expect(plain.mock.calls[0][1]).not.toContain('--role');
+    expect(JSON.parse(plain.mock.calls[1][2].input).role).toBeUndefined();
+  });
+
   it('matches the incident to its issuing repository before granting release authority', async () => {
     const { respondToAlert, writeResponderConfig, recordPath, conditionKey } = await import('./responder.mjs');
     const { runResponse } = await import('./responder-run.mjs');

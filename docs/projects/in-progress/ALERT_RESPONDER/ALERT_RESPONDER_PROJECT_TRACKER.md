@@ -81,3 +81,5 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 - 2026-12-04T18:43Z — The cloud reconciler recovered the previously abandoned publishing alert into exact Metaharness job `request-4685510d6f41549f94e3fe7e499ed4ea`. The job is still capacity-held. Added verification for rotation under rate limits and recovery of an unattended stall.
 
 - 2026-12-04T20:45Z — Claude (Opus 5.5, Chat session, at Greg's direction). Alert responses are priority 1: `dispatchRequest` in `responder-run.mjs` sends `priority: 'critical'`, which Metaharness drains ahead of every other queued job. `npx vitest run responder.spec.mjs` on Gregorys-Mac-mini.local: 21/21.
+
+- 2026-12-04T21:20Z — Claude (Opus 5.5, Chat session, at Greg's direction). AR-09: `responder-run.mjs` marks a record whose `source` is `system-monitor` as a repair. It routes with `--role repair` and dispatches with `role: 'repair'` and the routed exact model. Metaharness (AH-06) then offers and admits only Claude Opus or Codex `gpt-6.2-sol`. Spec added to `responder.spec.mjs`; full suite on the Mac mini follows.

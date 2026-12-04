@@ -23,10 +23,14 @@ const RESOLUTION_SCHEMA = {
   },
 };
 
+/** System Monitor alerts are repair jobs: Metaharness runs them only on Claude Opus or Codex gpt-6.2-sol. */
+export const isRepairAlert = record => record?.source === 'system-monitor';
+
 /** Metaharness owns the choice of harness and the run. The task goes in on stdin, never on a command line. */
 export function dispatchRequest(record, agent, model, backgroundKey) {
   return {
     agent, cwd: record.workspace || os.homedir(), prompt: record.task,
+    ...(isRepairAlert(record) ? { role: 'repair' } : {}),
     // Alert responses are priority 1: Metaharness drains them ahead of every other queued job.
     priority: 'critical',
     permissions: { read: true, write: record.verified_owner === true && record.allow_verified_deploys === true }, maxTurns: record.max_turns,
@@ -93,7 +97,8 @@ export function stopResponseJob(job, { run = spawnSync, env = process.env } = {}
 async function start(record, { run, env, settleMs, checkpoint }) {
   const harness = harnessRunner(run, env);
   const cwd = record.workspace || os.homedir();
-  const route = harness(['route', 'Investigate and repair the recorded operator alert', '--cwd', cwd, '--json']);
+  const route = harness(['route', 'Investigate and repair the recorded operator alert', '--cwd', cwd,
+    ...(isRepairAlert(record) ? ['--role', 'repair'] : []), '--json']);
   const ranked = [{ harness: route.reply?.selected, model: route.reply?.model },
     ...(Array.isArray(route.reply?.candidates) ? route.reply.candidates : [])];
   const choices = new Map();
