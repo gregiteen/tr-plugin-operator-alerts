@@ -86,6 +86,7 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 
 ## AI Models integration AIM-13 Action Log
 
-- [ ] Release the verified notification runtime module.
+- [x] Release the verified notification runtime module.
 - 2026-12-04T21:36Z | Codex | Operator Alerts preflight passed and `sendNotification` ownership verified. | Recorded the missing manifest binding before changing source. |
 - 2026-12-04T21:42Z | Codex | Corrected the existing skill-version mismatch and verified `notifications` through the AI Models native runtime dry run. | Both configured Mac mini gates passed, with zero findings in `565cbd44-2549-4014-93b1-a46423e7efed`. |
+- 2026-12-04T21:59Z | Codex | Released v1.1.11 from `f2ee7e8` and verified the release on the Mac mini and Portfolio Site node. | The Mac mini ledger accepted the scheduled exhausted-credit notice on desktop and Telegram. The cloud resolved the named notification module and recorded a successful dry run through the native AI Models caller. |
