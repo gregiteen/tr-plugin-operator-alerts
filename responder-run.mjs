@@ -27,6 +27,8 @@ const RESOLUTION_SCHEMA = {
 export function dispatchRequest(record, agent, model, backgroundKey) {
   return {
     agent, cwd: record.workspace || os.homedir(), prompt: record.task,
+    // Alert responses are priority 1: Metaharness drains them ahead of every other queued job.
+    priority: 'critical',
     permissions: { read: true, write: record.verified_owner === true && record.allow_verified_deploys === true }, maxTurns: record.max_turns,
     ...(model ? { model } : {}),
     ...(backgroundKey ? { backgroundKey } : {}),
