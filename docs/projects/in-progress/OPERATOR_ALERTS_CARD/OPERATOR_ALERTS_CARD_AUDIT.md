@@ -146,3 +146,13 @@ Disposition: preserve the observed boundary and publish it alongside the runnabl
 - Baseline on the Mac mini worktree. `npm test` passed 45 tests across four root-level specs. This checkout has no `test/` directory. `record.mjs . --home --json` exited 1 with 16 passes, one failure and zero warnings.
 
 Audit Status: Complete
+
+## Clickable Mac notifications and incident inbox audit (2026-12-03)
+
+Audit Status: Complete. Read the installed 1.1.6 command, `notify-core.mjs`, `ui/home.js`, and the native SSSS store. The installed route check returned desktop and direct-message dry-run results. The signed-in Mac mini has Homebrew at `/opt/homebrew/bin/brew` and no `terminal-notifier` on PATH or in either standard Homebrew binary directory.
+
+- NAT-01. The macOS adapter sends `-open` to the shared history file and groups by source. Its AppleScript fallback cannot navigate. The installed alert receipts establish local submission only.
+- NAT-02. Dispatch Watch takes the newest 12 delivery receipts before filtering in the Home. Even reviewed or unrelated recent receipts can displace older unreviewed ones. Delivery ledger rows represent routes, so a single notification can create several rows. The history file already groups the successful delivery batch and holds private title and message.
+- NAT-03. The first Metaharness attempt produced documentation only at `f528cf6`. Review requested a concrete storage key, URL policy, and sender resolution. No implementation or live click proceeded. The owner plan below supplies those contracts and keeps the earlier audit branch as evidence.
+
+Apple documents the click delegate and the per-app Persistent alert setting. The upstream sender documents `-open URL` for a notification body click and the Version 3 switch to UserNotifications. The verified Homebrew formula offers stable 3.1.0 and an Apple Silicon bottle. [Apple click handling](https://developer.apple.com/documentation/usernotifications/handling-notifications-and-notification-related-actions) · [Apple alert style](https://support.apple.com/en-us/guide/mac-help/-mh40583/mac) · [Upstream click actions](https://github.com/julienXX/terminal-notifier#click-actions) · [Release 3.1.0](https://github.com/julienXX/terminal-notifier/releases/tag/3.1.0) · [Homebrew formula](https://formulae.brew.sh/formula/terminal-notifier).

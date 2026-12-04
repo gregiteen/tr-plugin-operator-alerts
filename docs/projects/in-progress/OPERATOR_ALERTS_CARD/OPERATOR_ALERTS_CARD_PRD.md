@@ -76,3 +76,10 @@ Link the owner explanation to a repeatable first workflow and a useful next work
 - DW-R3. Let the operator record that a receipt was reviewed. Persist acknowledgement across refreshes and Home instances without changing delivery evidence or triggering a notification or reply.
 - DW-R4. Preserve existing selectors and support desktop and 440px containers with readable content, keyboard focus and 44px controls. Offer no credential forms and expose no raw private fields.
 - DW-R5. Catalog delivery review, automatic fault response, and decision reply intake in validated SSSS page blocks.
+
+## Clickable Mac alerts and incident inbox
+
+- NAT-R1. A Mac notification body click opens the producer's explicit HTTPS incident URL or the exact local saved alert. The local detail link is a plugin-generated `file:` URL for this alert, usable after the sender exits. Caller-supplied destinations allow only absolute HTTPS without URL credentials. Navigation does not review the incident or start work.
+- NAT-R2. The desktop route must identify a working modern macOS sender. A failed or unavailable actionable sender reports the failure while retaining the saved alert. Each alert has its own notification identifier.
+- NAT-R3. Dispatch Watch shows a persistent incident-level review inbox. Unreviewed incidents stay accessible beyond the recent receipt window. Mark reviewed persists across refresh and restart. Reviewed incidents remain accessible in history. Multi-channel deliveries and repeat submissions for one stable event share one review item. Preserve valid legacy receipt review and avoid grouping legacy rows without evidence.
+- NAT-R4. The Home can select an exact incident by its opaque ID and show its safe detail and source link when supplied. Private alert contents, credential data, and raw adapter diagnostics stay within authorized local detail access. Keep existing delivery receipts and command responses compatible.

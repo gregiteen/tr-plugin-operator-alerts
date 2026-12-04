@@ -121,3 +121,15 @@ Goal: document the local workflow and capture evidence for the supported path.
 | 2026-12-03T06:45Z | Codex | Prepared the worktree for the Metaharness commit. | The operator assigned the commit to the harness. The unmerged check also reports the pre-existing branch `meta-harness/route-mx5capss-1-codex` with one unpushed commit. | `total-recall git unmerged --json` |
 | 2026-12-04T01:18Z | Codex | Audited the two local Dispatch Watch commits on `main` and the older responder candidate. Left the active Metaharness worktree untouched. | Full Code Quality passed both gates, including all 46 tests across four files. The dry-run `1.1.6` package includes the shipped skill. Preserve the old responder candidate `831c0a5` on origin because its authoring session stopped before completing verification. No alert was sent. | Gate run `b4f9dea4-6992-4567-92fc-5cf06adb4ddc`, npm pack inventory, and active session `mx8a6rzz-588ae259` |
 | 2026-12-04T01:23Z | Codex | Verified GitHub `main` at `0e78a38`, preserved the old responder branch at `831c0a5` and published `tr-plugin-operator-alerts@1.1.6`. | npm served the 31-file package. All three nodes reported valid `1.1.6` installs and matched the tested Dispatch Watch Home hash. No alert was sent and the active linked worktree was left alone. | npm tarball SHA-1 `74986926b86c869d88d487eaeba18e773cfeeac6` and Mesh readbacks |
+
+## Clickable Mac alerts and persistent incident review
+
+- [x] NAT-01 through NAT-03. Inspect the installed workflow and record concrete requirements and implementation contracts.
+- [ ] NAT-R1 through NAT-R4. Implement exact click navigation, native incident storage, and the paged Dispatch Watch review workflow.
+- [ ] Verify the candidate on the Mac mini and observe the local notification click.
+
+## Action Log
+
+| Timestamp (UTC) | Actor | Action | Outcome | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-04T03:40Z | Codex | Verified the installed status and official sender and Apple behavior. Recorded the storage, URL, sender resolution, and inbox details after the first orchestration stopped at documentation review. | Implementation and live verification remain pending. The task needs replacement submission because Metaharness refused retry of the reviewed attempt. | NAT-01 through NAT-03. Metaharness `mx8erwpx-6e10ebf8` and `usage-retry` exit 1. |

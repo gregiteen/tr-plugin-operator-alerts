@@ -64,3 +64,10 @@ Author focused owner SSSS documents using the declared operation IDs and existin
 2. Refine the Home around receipt triage and local readiness. Keep the existing element and selector contract, exercise all interactive controls, and check the layout at desktop and 440px.
 3. Update the receipt and readiness blocks. Add dedicated responder and decision reply blocks and run the creator gate for operation coverage.
 4. Verify with the owner suite, the exact creator command, and a real browser connected to the local owner operations. Exercise acknowledgement in isolated native state. Record limitations and leave the worktree for the harness commit.
+
+## Clickable Mac alerts and incident inbox delivery
+
+1. Add native incident state and review operations, stable IDs, safe URL validation and the Mac detail projection. Thread the ID through dispatch and implement actionable macOS submission.
+2. Bind the paged review and reviewed views and exact item selection in Dispatch Watch and its composable surfaces. Preserve legacy status and acknowledgement entry points.
+3. Verify process restart, more than 12 newer incidents, same-source notification independence, concurrent reuse and review, unsupported links, old receipt behavior, desktop and compact Home, and CLI/manifest/package parity on the Mac mini.
+4. Verify official sender identity and one harmless local-only test notification on the target Mac. Observe actual visibility and click through to the selected source or private alert details. Record each observed result with the full gate receipts. Keep OS notification preferences under operator control.
