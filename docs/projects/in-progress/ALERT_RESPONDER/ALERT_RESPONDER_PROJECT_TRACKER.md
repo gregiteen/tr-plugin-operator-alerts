@@ -50,7 +50,8 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 
 - [x] Audit the Mini and cloud responder ledgers and the terminal calendar-briefing job.
 - [x] Implement durable follow-up, stuck and failed dispatch recovery, safe Metaharness alert admission and exact-event replay.
-- [ ] Pass the Mac mini owner gates and verify recovered incidents against installed Metaharness job receipts.
+- [x] Pass Mac mini owner gates and verify pickup of missed alerts. Full gate `99c41b3a-9a3f-4903-8ad8-2787313c093a` passed clean at runtime revision `0b9faff`. Operator Alerts 1.1.8 is active on the Mini and cloud; both settings now admit Metaharness failures.
+- [ ] Verify terminal remediation. The exact OpenWiki, AI Models, Hermes and portfolio publisher incidents now have durable Metaharness jobs. As of 19:20 UTC the four jobs still report a capacity hold. The calendar response is pending retry under the hourly admission limit.
 
 ## Action Log
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
