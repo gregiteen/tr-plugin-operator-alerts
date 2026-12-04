@@ -5,7 +5,9 @@ import path from 'node:path';
 
 vi.mock('./auth-client.mjs', () => ({ readAuthSecret: vi.fn(() => 'auth-fixture-key') }));
 let home;
+let originalPath;
 beforeEach(() => {
+  originalPath = process.env.PATH;
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'notify-'));
   process.env.TR_NOTIFY_HOME = home;
   process.env.NOTIFY_TEST_KEY = 'ignored-ambient';
@@ -14,9 +16,26 @@ beforeEach(() => {
 afterEach(() => {
   delete process.env.TR_NOTIFY_HOME;
   delete process.env.NOTIFY_TEST_KEY;
+  delete process.env.NOTIFY_LOG;
+  delete process.env.NOTIFIER_FAIL;
+  if (originalPath === undefined) delete process.env.PATH;
+  else process.env.PATH = originalPath;
   vi.restoreAllMocks();
   fs.rmSync(home, { recursive: true, force: true });
 });
+
+function installFakeTerminalNotifier(version = '3.1.0') {
+  const directory = path.join(home, 'bin');
+  fs.mkdirSync(directory, { recursive: true });
+  const binary = path.join(directory, 'terminal-notifier');
+  const log = path.join(home, 'terminal-notifier-args.log');
+  fs.writeFileSync(binary, `#!/bin/sh\nif [ "$1" = "-version" ]; then echo "terminal-notifier ${version}"; exit 0; fi\n` +
+    'if [ "${NOTIFIER_FAIL:-}" = "3" ]; then echo "Notifications are not allowed" >&2; exit 3; fi\nprintf "%s\\n" "$@" >> "$NOTIFY_LOG"\n');
+  fs.chmodSync(binary, 0o755);
+  process.env.PATH = `${directory}${path.delimiter}${originalPath || ''}`;
+  process.env.NOTIFY_LOG = log;
+  return log;
+}
 
 const config = {
   email: { key_secret: 'NOTIFY_TEST_KEY', to: 'op@example.com', from: 'alerts@example.com' },
@@ -219,7 +238,8 @@ describe('operator-alerts manifest', () => {
     expect(m.id).toBe('operator-alerts');
     expect(typeof cli.run).toBe('function');
     expect(m.cli.subcommands.map((s) => s.name)).toEqual([
-      'send', 'test', 'config', 'log', 'responder', 'status', 'acknowledge', 'push-key', 'push-subscribe', 'push-unsubscribe', 'telegram-replies',
+      'send', 'test', 'config', 'log', 'responder', 'status', 'acknowledge', 'incidents', 'incident', 'review-incident',
+      'push-key', 'push-subscribe', 'push-unsubscribe', 'telegram-replies',
     ]);
     expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log']);
     expect(m.cli.subcommands.find((s) => s.name === 'status')).toMatchObject({ effect: 'read', output: 'json' });
@@ -317,6 +337,139 @@ describe('redacted alert status', () => {
     } finally {
       process.exitCode = previous;
     }
+  });
+});
+
+describe('clickable incident inbox', () => {
+  it.runIf(process.platform === 'darwin')('retains an incident and reports a known sender rejection on a newer major', async () => {
+    installFakeTerminalNotifier('4.0.0');
+    process.env.NOTIFIER_FAIL = '3';
+    const { sendNotification, listIncidents } = await core();
+    const result = await sendNotification({ title: 'Permission fixture', message: 'Local only', source: 'fixture', eventId: 'permission:fixture',
+      channels: ['os'], config: { os: {} }, respond: false });
+    expect(result[0]).toMatchObject({ status: 'failed', error: expect.stringContaining('Notifications are not allowed') });
+    expect(result[0]).not.toHaveProperty('outcome');
+    expect(listIncidents({ state: 'unreviewed' }).incidents).toMatchObject([{ id: result[0].incident_id }]);
+  });
+
+  it.runIf(process.platform === 'darwin')('persists one private incident before delivery and keeps receipt review independent', async () => {
+    process.env.TR_NOTIFY_HOME = path.join(home, 'private alert home');
+    const log = installFakeTerminalNotifier();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: { succeeded: 1, email_id: 'incident-email' } }), { status: 200 }));
+    const { sendNotification, listIncidents, getIncident, readNotificationLedger, acknowledgeReceipt, notificationStatus } = await core();
+    const opts = {
+      title: 'Alert <urgent> & "quoted"', message: 'Exact <private> body & "quoted"', source: 'system-monitor', eventId: 'traffic:fixture',
+      channels: ['os', 'email'], config: { os: {}, email: config.email }, respond: false,
+    };
+    const first = await sendNotification(opts);
+    expect(first.map(row => row.status)).toEqual(['accepted', 'accepted']);
+    const lines = fs.readFileSync(log, 'utf8').trim().split('\n');
+    const open = lines.indexOf('-open');
+    const group = lines.indexOf('-group');
+    expect(lines[group + 1]).toMatch(/^operator-alert-[a-f0-9]{64}$/);
+    const fileUrl = new URL(lines[open + 1]);
+    expect(fileUrl.protocol).toBe('file:');
+    expect(fileUrl.href).toContain('%20');
+    const detailPath = decodeURIComponent(fileUrl.pathname);
+    expect(fs.statSync(path.dirname(detailPath)).mode & 0o777).toBe(0o700);
+    expect(fs.statSync(detailPath).mode & 0o777).toBe(0o600);
+    const html = fs.readFileSync(detailPath, 'utf8');
+    expect(html).toContain('Alert &lt;urgent&gt; &amp; &quot;quoted&quot;');
+    expect(html).toContain('Exact &lt;private&gt; body &amp; &quot;quoted&quot;');
+    expect(html).not.toContain('<private>');
+
+    const id = first[0].incident_id;
+    expect(id).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.every(row => row.incident_id === id)).toBe(true);
+    expect(readNotificationLedger()).toHaveLength(2);
+    expect(listIncidents({ state: 'unreviewed' }).incidents).toEqual([expect.objectContaining({ id, source: 'system-monitor' })]);
+    expect(getIncident(id).incident).not.toHaveProperty('message');
+    expect(JSON.stringify(getIncident(id))).not.toContain('Exact <private> body');
+    const { run } = await import('./cli.mjs');
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await run(['node', 'runner', 'alerts', 'incidents', '--state', 'unreviewed', '--limit', '2', '--json']);
+    expect(JSON.parse(output.mock.lastCall[0]).incidents).toMatchObject([{ id }]);
+    await run(['node', 'runner', 'alerts', 'incident', '--id', id, '--json']);
+    expect(JSON.parse(output.mock.lastCall[0]).incident).not.toHaveProperty('message');
+
+    const duplicate = await sendNotification(opts);
+    expect(duplicate.map(row => row.status)).toEqual(['duplicate', 'duplicate']);
+    expect(fs.readFileSync(log, 'utf8')).toBe(lines.join('\n') + '\n');
+    expect(listIncidents({ state: 'unreviewed' }).incidents).toHaveLength(1);
+
+    const next = await sendNotification({ ...opts, source: 'other-system', channels: ['os'], incidentUrl: 'https://status.example.test/incidents/2' });
+    expect(next[0].status).toBe('accepted');
+    const nextLines = fs.readFileSync(log, 'utf8').trim().split('\n');
+    const groups = nextLines.flatMap((value, index) => value === '-group' ? [nextLines[index + 1]] : []);
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).not.toBe(groups[1]);
+    expect(nextLines).toContain('https://status.example.test/incidents/2');
+
+    const watch = await notificationStatus({}, { watch: true });
+    expect(watch.recentReceipts).toHaveLength(3);
+    expect(watch.recentReceipts.every(row => !Object.hasOwn(row, 'incident_id'))).toBe(true);
+    const receipt = watch.recentReceipts[0].receipt;
+    const ack = acknowledgeReceipt(receipt);
+    expect(acknowledgeReceipt(receipt)).toEqual(ack);
+    await run(['node', 'runner', 'alerts', 'review-incident', '--id', id, '--json']);
+    const reviewed = JSON.parse(output.mock.lastCall[0]);
+    expect(reviewed.incident.reviewedAt).toEqual(expect.any(String));
+    await run(['node', 'runner', 'alerts', 'review-incident', '--id', id, '--json']);
+    expect(JSON.parse(output.mock.lastCall[0])).toEqual(reviewed);
+    expect(listIncidents({ state: 'unreviewed' }).incidents).toHaveLength(1);
+    expect(listIncidents({ state: 'archived' }).incidents).toHaveLength(1);
+
+    vi.resetModules();
+    const restarted = await import('./notify-core.mjs');
+    expect(restarted.listIncidents({ state: 'archived' }).incidents[0].id).toBe(id);
+    expect((await restarted.notificationStatus({}, { watch: true })).recentReceipts[0].acknowledgedAt).toBe(ack.acknowledgedAt);
+  });
+
+  it('rejects non-HTTPS or credentialed producer URLs before creating or delivering an incident', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch');
+    const { sendNotification, listIncidents } = await core();
+    const options = { title: 'bad link', message: 'private', channels: ['email'], config, respond: false };
+    await expect(sendNotification({ ...options, incidentUrl: 'http://example.test/case' })).rejects.toThrow(/absolute HTTPS/);
+    await expect(sendNotification({ ...options, incidentUrl: 'https:example.test/case' })).rejects.toThrow(/absolute HTTPS/);
+    await expect(sendNotification({ ...options, incidentUrl: 'https:///example.test/case' })).rejects.toThrow(/absolute HTTPS/);
+    await expect(sendNotification({ ...options, incidentUrl: 'https://user:password@example.test/case' })).rejects.toThrow(/absolute HTTPS/);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(listIncidents().incidents).toHaveLength(0);
+  });
+
+  it('pages unreviewed and archived incidents independently of the newest 12 delivery receipts', async () => {
+    const { PluginStateStore } = await import('./ssss-store.mjs');
+    const { listIncidents, notificationStatus, reviewIncident } = await core();
+    for (let index = 0; index < 13; index++) {
+      const id = index.toString(16).padStart(64, '0');
+      const store = new PluginStateStore(path.join(home, 'incidents', `${id}.json`), 'operator-alerts');
+      await store.writeInProcess({ id, title: `Incident ${index}`, message: `Private ${index}`, source: 'fixture', severity: 'info',
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(), reviewedAt: index % 3 === 0 ? '2026-01-02T00:00:00.000Z' : null });
+    }
+    const ledger = new PluginStateStore(path.join(home, 'sent.jsonl'), 'operator-alerts');
+    await ledger.writeInProcess(Array.from({ length: 15 }, (_, index) => ({ channel: 'email', status: 'accepted', at: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString() })));
+
+    const unreviewedFirst = listIncidents({ state: 'unreviewed', limit: 2 });
+    const unreviewedSecond = listIncidents({ state: 'unreviewed', cursor: unreviewedFirst.nextCursor, limit: 2 });
+    expect(unreviewedFirst.incidents).toHaveLength(2);
+    expect(unreviewedFirst.nextCursor).toBeTruthy();
+    expect(unreviewedSecond.incidents).toHaveLength(2);
+    expect(unreviewedFirst.incidents.map(row => row.id)).not.toEqual(expect.arrayContaining(unreviewedSecond.incidents.map(row => row.id)));
+    expect(unreviewedSecond.incidents.every(row => !Object.hasOwn(row, 'message'))).toBe(true);
+    const archived = listIncidents({ state: 'archived', limit: 2 });
+    expect(archived.incidents).toHaveLength(2);
+    expect(archived.nextCursor).toBeTruthy();
+    expect(listIncidents({ state: 'archived', cursor: archived.nextCursor, limit: 2 }).incidents).toHaveLength(2);
+    expect(archived.incidents.every(row => row.reviewedAt)).toBe(true);
+    expect((await notificationStatus({}, { watch: true })).recentReceipts).toHaveLength(12);
+    expect(listIncidents({ state: 'unreviewed', limit: 100 }).incidents).toHaveLength(8);
+    expect(listIncidents({ state: 'archived', limit: 100 }).incidents).toHaveLength(5);
+
+    const id = unreviewedFirst.incidents[0].id;
+    const [firstReview, secondReview] = await Promise.all([reviewIncident(id), reviewIncident(id)]);
+    expect(firstReview).toEqual(secondReview);
+    expect(firstReview.incident.reviewedAt).toEqual(expect.any(String));
+    expect(listIncidents({ state: 'archived', limit: 100 }).incidents.filter(incident => incident.id === id)).toEqual([firstReview.incident]);
   });
 });
 
