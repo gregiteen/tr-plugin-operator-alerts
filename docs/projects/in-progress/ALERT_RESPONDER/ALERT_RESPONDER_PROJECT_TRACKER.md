@@ -83,3 +83,9 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 - 2026-12-04T20:45Z — Claude (Opus 5.5, Chat session, at Greg's direction). Alert responses are priority 1: `dispatchRequest` in `responder-run.mjs` sends `priority: 'critical'`, which Metaharness drains ahead of every other queued job. `npx vitest run responder.spec.mjs` on Gregorys-Mac-mini.local: 21/21.
 
 - 2026-12-04T21:20Z — Claude (Opus 5.5, Chat session, at Greg's direction). AR-09: `responder-run.mjs` marks a record whose `source` is `system-monitor` as a repair. It routes with `--role repair` and dispatches with `role: 'repair'` and the routed exact model. Metaharness (AH-06) then offers and admits only Claude Opus or Codex `gpt-6.2-sol`. Spec added to `responder.spec.mjs`; full suite on the Mac mini follows.
+
+## AI Models integration AIM-13 Action Log
+
+- [ ] Release the verified notification runtime module.
+- 2026-12-04T21:36Z | Codex | Operator Alerts preflight passed and `sendNotification` ownership verified. | Recorded the missing manifest binding before changing source. |
+- 2026-12-04T21:42Z | Codex | Corrected the existing skill-version mismatch and verified `notifications` through the AI Models native runtime dry run. | Both configured Mac mini gates passed, with zero findings in `565cbd44-2549-4014-93b1-a46423e7efed`. |

@@ -76,3 +76,7 @@ The installed local library lists 43 plugins. Forty-two expose a callable status
 AR-08. A rate-limited retry did not move its observation cursor, so deferred rows could starve later observations. A live Metaharness job with an enduring stall also had no recovery transition.
 
 AR-09. Responses to System Monitor alerts had no model policy: the runner routed and dispatched them like any alert, so Metaharness could pick any model. Greg (2026-12-04): every job from the System Monitor must run on Claude Opus or Codex gpt-6.2-sol.
+
+## AI Models integration AIM-13
+
+The plugin CLI calls `sendNotification` from `notify-core.mjs`. The manifest has no runtime binding for in-process callers. Provider credit failures must reach the same Operator Alerts receipt ledger without launching the alert responder.
