@@ -13,6 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { readAuthSecret } from './auth-client.mjs';
 import { PluginStateStore, listPluginStates, globalPluginsDir } from './ssss-store.mjs';
+import { pressureEvent } from './pressure-response.mjs';
 
 const run = promisify(execFile);
 const HOME_DIR = process.env.TR_NOTIFY_HOME || path.join(os.homedir(), '.total-recall', 'notifications');
@@ -559,9 +560,9 @@ export async function sendNotification(opts) {
     try { await logMarkdown(dispatchTitle, dispatchMessage, results, dispatchSeverity, source); }
     catch { for (const row of results.filter(item => item.accepted)) row.persistence = 'unverified'; }
   }
-  // Keep failure response active when an alert delivery channel fails. Duplicate
-  // attempts still use the responder's condition key and cooldown.
-  if (respond && !decision && results.some(row => row.status !== 'duplicate')) {
+  // A pressure sender can retry after delivery succeeded but before the response was recorded.
+  // The responder verifies and deduplicates the episode independently of delivery.
+  if (respond && !decision && (pressureEvent({ source, eventId }) || results.some(row => row.status !== 'duplicate'))) {
     const { respondToAlert } = await import('./responder.mjs');
     const response = await respondToAlert({ title: dispatchTitle, message: dispatchMessage, eventId, severity: dispatchSeverity, source, cwd }, { dry });
     Object.defineProperty(results, 'response', { value: response, enumerable: false });

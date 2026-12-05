@@ -46,6 +46,21 @@ const config = {
 async function core() { return import('./notify-core.mjs'); }
 
 describe('operator-alerts core', () => {
+  it('offers a pressure episode to the responder if the alert was already delivered', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 200 }));
+    const { readAuthSecret } = await import('./auth-client.mjs');
+    vi.mocked(readAuthSecret).mockResolvedValueOnce('https://example.invalid/fixture');
+    const { sendNotification } = await core();
+    const opts = { title: 'Sustained load pressure', message: 'Observed pressure', source: 'system-monitor',
+      eventId: 'mesh-pressure-' + '1'.repeat(24), channels: ['webhook'],
+      config: { webhook: { url_secret: 'NOTIFY_TEST_KEY' } } };
+    expect(await sendNotification({ ...opts, respond: false })).toMatchObject([{ status: 'accepted' }]);
+    const retry = await sendNotification(opts);
+    expect(retry).toMatchObject([{ status: 'duplicate' }]);
+    expect(retry.response).toMatchObject({ status: 'disabled', event_id: opts.eventId });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('attributes a scheduled delivery to the plugin while redacting the incident payload', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 200 }));
     const { readAuthSecret } = await import('./auth-client.mjs');
