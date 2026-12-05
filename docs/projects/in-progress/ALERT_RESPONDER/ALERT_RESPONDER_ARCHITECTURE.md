@@ -70,3 +70,7 @@ Update the observation timestamp when admission defers a retry. Recheck the exac
 ## AI Models integration AIM-13
 
 Declare the existing notification implementation as a named host runtime module. The producer selects whether automatic incident response is needed.
+
+## Metaharness outcome exemption AR-10
+
+`isMetaharnessOutcome` in `responder.mjs` matches source `meta-harness` with an event ID starting `meta-harness-orchestration-` or `meta-harness-pipeline-`. `decide` returns `skipped` for these unless the alert carries an authenticated operator reply or the explicit marker set by `alerts send --respond` (`respondExplicit` in `sendNotification`). Reconcile closes any retained record that matches as `skipped` before it observes, retries or escalates it, ignores matching legacy skipped ledger rows, and `runResponse` refuses a leftover runner for one. The sender's `--no-respond` stays the first line of defense, and this exemption covers events and records that predate it.

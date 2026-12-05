@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { PluginStateStore } from './ssss-store.mjs';
-import { buildTask, gitRoot, scheduledFailure, saveResponse } from './responder.mjs';
+import { buildTask, gitRoot, isMetaharnessOutcome, scheduledFailure, saveResponse } from './responder.mjs';
 
 const STEP_TIMEOUT_MS = 120_000;
 const SETTLE_MS = 45_000;
@@ -156,6 +156,12 @@ export async function runResponse(recordPath, { run = spawnSync, env = process.e
     throw new Error('No pending alert response in this record');
   }
   let record = pending;
+  if (isMetaharnessOutcome(pending.incident ?? { source: pending.source, eventId: pending.event_id })
+    && !pending.decision_reply && !pending.incident?.operatorReply && !pending.incident?.explicit) {
+    // A runner can be left over from before outcomes were exempt. Never dispatch for one.
+    return saveResponse(file, { ...pending, status: 'skipped', finished_at: new Date(now()).toISOString(),
+      reason: 'Metaharness-owned orchestration or pipeline outcome' });
+  }
   if (pending.incident) {
     const scheduled = scheduledFailure(pending.incident);
     let root = pending.source === 'meta-harness' ? null : gitRoot(pending.cwd);

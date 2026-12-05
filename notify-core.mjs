@@ -477,7 +477,7 @@ function logMarkdown(title, message, results, severity, source) {
 export async function sendNotification(opts) {
   const {
     title, message, channels = null, eventId = null, incidentUrl: suppliedIncidentUrl = null, severity = 'info', source = '',
-    dry = false, quietHours = null, cwd = process.cwd(), config = null, respond = true, decision = null,
+    dry = false, quietHours = null, cwd = process.cwd(), config = null, respond = true, decision = null, respondExplicit = false,
   } = opts;
   if (decision !== null && (typeof decision !== 'string' || !decision.trim() || decision.length > 500 || !eventId || !source)) {
     throw new Error('A decision alert requires a question of at most 500 characters, a stable event ID and an owner source');
@@ -563,7 +563,8 @@ export async function sendNotification(opts) {
   // attempts still use the responder's condition key and cooldown.
   if (respond && !decision && results.some(row => row.status !== 'duplicate')) {
     const { respondToAlert } = await import('./responder.mjs');
-    const response = await respondToAlert({ title: dispatchTitle, message: dispatchMessage, eventId, severity: dispatchSeverity, source, cwd }, { dry });
+    const response = await respondToAlert({ title: dispatchTitle, message: dispatchMessage, eventId, severity: dispatchSeverity, source, cwd,
+      ...(respondExplicit ? { explicit: true } : {}) }, { dry });
     Object.defineProperty(results, 'response', { value: response, enumerable: false });
   }
   return results;

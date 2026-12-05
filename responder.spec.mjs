@@ -76,6 +76,52 @@ describe('responder decisions', () => {
   });
 });
 
+describe('Metaharness orchestration and pipeline outcomes', () => {
+  const outcome = (eventId) => ({ title: 'Metaharness pipeline finished', message: 'failed', source: 'meta-harness', eventId, severity: 'high' });
+
+  it('matches both event-id prefixes only for the meta-harness source', async () => {
+    const { isMetaharnessOutcome } = await import('./responder.mjs');
+    expect(isMetaharnessOutcome(outcome('meta-harness-orchestration-job-1-failed'))).toBe(true);
+    expect(isMetaharnessOutcome(outcome('meta-harness-pipeline-thread-1-completed'))).toBe(true);
+    expect(isMetaharnessOutcome({ source: 'meta-harness', event_id: 'meta-harness-pipeline-x' })).toBe(true);
+    expect(isMetaharnessOutcome({ ...outcome('meta-harness-pipeline-x'), source: 'automations' })).toBe(false);
+    expect(isMetaharnessOutcome(outcome('meta-harness-job-1'))).toBe(false);
+    expect(isMetaharnessOutcome({ source: 'meta-harness' })).toBe(false);
+  });
+
+  it('never dispatches new outcome events, even with the responder enabled and no skip list', async () => {
+    const { respondToAlert, writeResponderConfig, readResponderLog } = await import('./responder.mjs');
+    writeResponderConfig({ enabled: true, skip_sources: [] });
+    const spawn = fakeSpawn();
+    for (const eventId of ['meta-harness-orchestration-job-1-failed', 'meta-harness-pipeline-thread-1-failed']) {
+      expect(await respondToAlert(outcome(eventId), { spawn, now })).toMatchObject({ status: 'skipped' });
+    }
+    expect(spawn).not.toHaveBeenCalled();
+    expect(readResponderLog().map(row => row.status)).toEqual(['skipped', 'skipped']);
+  });
+
+  it('still responds to an explicit operator reply and an explicit --respond on those events', async () => {
+    const { respondToAlert, writeResponderConfig } = await import('./responder.mjs');
+    writeResponderConfig({ enabled: true, skip_sources: [] });
+    const spawn = fakeSpawn();
+    const reply = await respondToAlert({ ...outcome('meta-harness-orchestration-job-2-failed'), operatorReply: { text: 'retry it', updateId: 7 } }, { spawn, now });
+    expect(reply.status).toBe('dispatching');
+    const explicit = await respondToAlert({ ...outcome('meta-harness-pipeline-thread-5-failed'), explicit: true }, { spawn, now });
+    expect(explicit.status).toBe('dispatching');
+    expect(spawn).toHaveBeenCalledTimes(2);
+  });
+
+  it('still responds to a standalone scheduler failure and other Metaharness-adjacent sources', async () => {
+    const { respondToAlert, writeResponderConfig } = await import('./responder.mjs');
+    writeResponderConfig({ enabled: true, skip_sources: [] });
+    const spawn = fakeSpawn();
+    const scheduler = { title: 'Scheduled task failed: git cli update --scheduled', message: 'exit 1', source: 'automations',
+      eventId: 'plugin-task-git-cli-update---scheduled-1', severity: 'high' };
+    expect((await respondToAlert(scheduler, { spawn, now })).status).toBe('dispatching');
+    expect(spawn).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('respondToAlert', () => {
   it('starts one detached runner per condition and records every decision', async () => {
     const { respondToAlert, writeResponderConfig, readResponderLog, recordStore, conditionKey } = await import('./responder.mjs');
@@ -336,7 +382,8 @@ describe('response reconciliation', () => {
     const { reconcileResponses } = await import('./responder-reconcile.mjs');
     const spawn = fakeSpawn();
     writeResponderConfig({ enabled: true, skip_sources: ['meta-harness'] });
-    const skipped = { ...alert, title: 'Metaharness: pipeline failed', source: 'meta-harness', eventId: 'meta-harness-pipeline-thread-test' };
+    // Orchestration and pipeline outcomes are never replayed; any other skipped Metaharness failure still is.
+    const skipped = { ...alert, title: 'Metaharness: job failed', source: 'meta-harness', eventId: 'meta-harness-job-thread-test' };
     expect((await respondToAlert(skipped, { now, spawn })).status).toBe('skipped');
     await respondToAlert(alert, { now, spawn });
     writeResponderConfig({ skip_sources: [] });
@@ -347,6 +394,59 @@ describe('response reconciliation', () => {
     await reconcileResponses({ eventId: skipped.eventId, now: now + DISPATCH_LEASE_MS + 2, spawn });
     expect(spawn).toHaveBeenCalledTimes(3);
     expect(decide({ alert: { ...skipped, title: 'Metaharness Circuit Breaker Tripped' }, config: { ...on, skip_sources: [] }, now }).status).toBe('skipped');
+  });
+
+  it('never re-dispatches legacy retained Metaharness outcome records during reconcile or retry', async () => {
+    const { recordStore, writeResponderConfig, readResponderLog, conditionKey, recordPath } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    const { runResponse } = await import('./responder-run.mjs');
+    writeResponderConfig({ enabled: true, skip_sources: [] });
+    const spawn = fakeSpawn();
+    const legacy = (eventId, status, extra = {}) => {
+      const incident = { ...alert, title: `Metaharness outcome ${eventId}`, source: 'meta-harness', eventId };
+      const key = conditionKey(incident);
+      recordStore(key).write({ key, title: incident.title, source: 'meta-harness', event_id: eventId, at: new Date(now - 3600_000).toISOString(),
+        status, attempts: 1, attempt_id: 'a'.repeat(32), incident, ...extra });
+      return key;
+    };
+    const keys = [
+      legacy('meta-harness-orchestration-job-1-failed', 'retrying', { retry_at: new Date(now - 1000).toISOString() }),
+      legacy('meta-harness-pipeline-thread-2-failed', 'failed', { failed_at: new Date(now - 3600_000).toISOString() }),
+      legacy('meta-harness-pipeline-thread-3', 'dispatched', { job: 'j-3' }),
+    ];
+    const observe = vi.fn(() => ({ state: 'failed', terminal: true, ok: false, error: 'turn limit' }));
+    const dry = await reconcileResponses({ dry: true, now, spawn, observe });
+    expect(dry.results.map(row => row.status)).toEqual(['would-skip', 'would-skip', 'would-skip']);
+    const real = await reconcileResponses({ now, spawn, observe });
+    expect(real.results.map(row => row.status)).toEqual(['skipped', 'skipped', 'skipped']);
+    // An explicit --event-id retry cannot dispatch them either.
+    const retried = await reconcileResponses({ eventId: 'meta-harness-orchestration-job-1-failed', now: now + 1000, spawn, observe });
+    expect(retried.results.every(row => row.status !== 'dispatching')).toBe(true);
+    expect(spawn).not.toHaveBeenCalled();
+    expect(observe).not.toHaveBeenCalled();
+    expect(keys.map(key => recordStore(key).read(null).status)).toEqual(['skipped', 'skipped', 'skipped']);
+    expect(readResponderLog().some(row => row.status === 'dispatching')).toBe(false);
+
+    // A runner left over from before the exemption must not start a job either.
+    const key = legacy('meta-harness-pipeline-thread-4', 'dispatching');
+    const run = vi.fn();
+    expect(await runResponse(recordPath(key), { run, settleMs: 0, now: () => now })).toMatchObject({ status: 'skipped' });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('does not replay a legacy skipped orchestration or pipeline outcome from the ledger', async () => {
+    const { writeResponderConfig } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    const store = new (await import('./ssss-store.mjs')).PluginStateStore(path.join(home, 'responder.jsonl'), 'operator-alerts');
+    writeResponderConfig({ enabled: true, skip_sources: [] });
+    const at = new Date(now - 60_000).toISOString();
+    const row = (eventId) => ({ at, key: eventId.padEnd(64, '0').slice(0, 64), title: 'Metaharness failed', source: 'meta-harness',
+      event_id: eventId, status: 'skipped', reason: 'source meta-harness is on the skip list' });
+    store.write([row('meta-harness-orchestration-job-9-failed'), row('meta-harness-pipeline-thread-9-failed')]);
+    const spawn = fakeSpawn();
+    const out = await reconcileResponses({ now, spawn });
+    expect(out.results).toEqual([]);
+    expect(spawn).not.toHaveBeenCalled();
   });
 
   it('does not resolve a successful job with no evidence or redispatch a held job', async () => {

@@ -80,3 +80,7 @@ AR-09. Responses to System Monitor alerts had no model policy: the runner routed
 ## AI Models integration AIM-13
 
 The plugin CLI calls `sendNotification` from `notify-core.mjs`. The manifest has no runtime binding for in-process callers. Provider credit failures must reach the same Operator Alerts receipt ledger without launching the alert responder.
+
+## Metaharness outcome loop AR-10
+
+Metaharness orchestration and pipeline outcome alerts (`source` `meta-harness`, event IDs `meta-harness-orchestration-*` and `meta-harness-pipeline-*`, the latter now with a terminal outcome suffix) reached the responder. Admission skipped them only through the optional `skip_sources` list. Reconcile replayed skipped ledger rows and retried retained records, so one outcome could create dispatches, retries and secondary escalations for work Metaharness already owns. The Metaharness sender now emits `--no-respond` for these events (verified by the operator against the tested sender patch linked on the Mac mini). Records retained before that patch remained exposed. The checkout in the main workspace held unrelated uncommitted work, so this change was built in a clean worktree from commit 1745306 and does not consume that work.

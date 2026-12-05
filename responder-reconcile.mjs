@@ -1,4 +1,4 @@
-import { decide, DISPATCH_LEASE_MS, listResponses, MAX_RESPONSE_ATTEMPTS, newAttempt, readResponderConfig,
+import { decide, DISPATCH_LEASE_MS, isMetaharnessOutcome, listResponses, MAX_RESPONSE_ATTEMPTS, newAttempt, readResponderConfig,
   readResponderLog, recordPath, recordStore, respondToAlert, responseReceipt, RESPONDER_SOURCE,
   RETRY_DELAY_MS, saveResponse, startRunner } from './responder.mjs';
 import { observeResponseJob, stopResponseJob } from './responder-run.mjs';
@@ -71,6 +71,13 @@ export async function reconcileResponses({ eventId, dry = false, now = Date.now(
       return report(status, extra);
     };
     if (!TRACKED.has(current.status) || current.notification_at) return report(current.status);
+
+    // Records retained from before Metaharness outcomes were exempt must never retry, observe-then-retry or escalate.
+    if (isMetaharnessOutcome({ source: current.source ?? current.incident?.source, eventId: current.event_id ?? current.incident?.eventId })) {
+      const next = { ...current, status: 'skipped', finished_at: at, notification_at: at,
+        reason: 'Metaharness-owned orchestration or pipeline outcome' };
+      return append(dry ? responseReceipt({ ...next, status: 'would-skip' }) : await saveResponse(file, next));
+    }
 
     if (current.status === 'dispatching' && now - Date.parse(current.at) < DISPATCH_LEASE_MS) return report('dispatching');
 
@@ -183,6 +190,10 @@ export async function reconcileResponses({ eventId, dry = false, now = Date.now(
     && now - Date.parse(row.at) < LEGACY_REPLAY_MS).map(row => [row.key, row])).values()];
   for (const row of legacy) {
     if (!row.event_id || keys.has(row.key) || row.status !== 'skipped') continue;
+    if (isMetaharnessOutcome(row)) {
+      if (eventId) append({ key: row.key, event_id: row.event_id, status: 'skipped', reason: 'Metaharness-owned orchestration or pipeline outcome' });
+      continue;
+    }
     const alert = retainedAlert(row, responseIncident);
     const decision = decide({ alert, config, rows: [...readResponderLog(), ...records.map(({ job }) => ({ job }))], now });
     if (decision.status === 'dispatching') {

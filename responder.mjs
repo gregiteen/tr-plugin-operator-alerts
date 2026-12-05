@@ -112,6 +112,19 @@ export function scheduledFailure({ source, eventId, title }) {
   return eventId.includes(incidentKey) ? { id, command } : null;
 }
 
+/** Event ID prefixes Metaharness uses for its own orchestration and pipeline outcomes. */
+export const METAHARNESS_OUTCOME_PREFIXES = Object.freeze(['meta-harness-orchestration-', 'meta-harness-pipeline-']);
+
+/**
+ * True for a Metaharness-owned orchestration or pipeline outcome event. Metaharness owns its own
+ * retries, so the responder never dispatches, retries or escalates these. Source and event ID must both match.
+ */
+export function isMetaharnessOutcome({ source, eventId, event_id } = {}) {
+  const id = eventId ?? event_id;
+  return source === 'meta-harness' && typeof id === 'string'
+    && METAHARNESS_OUTCOME_PREFIXES.some(prefix => id.startsWith(prefix));
+}
+
 export function conditionKey({ source = '', title = '', eventId, operatorReply, cwd }) {
   if (operatorReply) return crypto.createHash('sha256').update(JSON.stringify([source, eventId, operatorReply.updateId])).digest('hex');
   const normal = String(title).toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
@@ -125,6 +138,9 @@ export function conditionKey({ source = '', title = '', eventId, operatorReply, 
  */
 export function decide({ alert, config, record = null, rows = [], now = Date.now() }) {
   if (alert.source === RESPONDER_SOURCE) return { status: 'skipped', reason: 'sent by the responder' };
+  if (isMetaharnessOutcome(alert) && !alert.operatorReply && !alert.explicit) {
+    return { status: 'skipped', reason: 'Metaharness-owned orchestration or pipeline outcome' };
+  }
   if (!config.enabled) return { status: 'disabled' };
   const scheduled = scheduledFailure(alert);
   if (scheduled?.id === 'operator-alerts' && /^(telegram-replies|responder-reconcile)(\s|$)/.test(scheduled.command)) {

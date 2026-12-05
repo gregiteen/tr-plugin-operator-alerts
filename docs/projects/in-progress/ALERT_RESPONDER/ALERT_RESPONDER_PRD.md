@@ -54,3 +54,7 @@ Every tracked alert receives periodic observation under the configured rate cap.
 ## AI Models integration AIM-13
 
 Provide the existing owner notification operation to native producer plugins, with channel delivery receipts and the existing dedupe behavior.
+
+## Metaharness outcome events AR-10
+
+Requirement: the responder never starts, retries or escalates a response for a Metaharness-owned orchestration or pipeline outcome. The original alert is still delivered. An authenticated operator reply, an explicit `--respond` and standalone scheduler or plugin failures keep their current behavior. Alerts are not disabled globally. Acceptance: new outcome events and legacy retained records produce no dispatch under any admission, reconcile or retry path, proven with dry-run or mocked channels.

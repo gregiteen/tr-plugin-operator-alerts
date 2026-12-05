@@ -146,6 +146,7 @@ async function execute(argv = []) {
       channels, eventId: a['event-id'], incidentUrl: a['incident-url'] ?? null, severity: a.severity, source: a.source,
       decision: a['decision-question'] ?? null,
       dry: test || a.dry, quietHours: a['quiet-hours'], config,
+      respondExplicit: a.respond === true && !a.noRespond,
       respond: !test && !a.noRespond && (a.respond === true || a.failure === true || a.source === 'automations'),
     });
     console.log(JSON.stringify(results, null, 2));

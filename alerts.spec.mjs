@@ -62,6 +62,37 @@ describe('operator-alerts core', () => {
     expect((await notificationStatus(routes, { plugin: 'other-owner' })).coverage).toBe('unobserved');
   });
 
+  it('delivers a Metaharness outcome alert but the responder neither dispatches nor escalates it', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch');
+    const { writeResponderConfig } = await import('./responder.mjs');
+    writeResponderConfig({ enabled: true, skip_sources: [] });
+    const { sendNotification } = await core();
+    const base = { title: 'Metaharness pipeline failed', message: 'terminal outcome', source: 'meta-harness',
+      severity: 'high', channels: ['os'], config: { os: {} }, dry: true };
+    // Dry-run channels only: no live operator message is sent.
+    for (const eventId of ['meta-harness-orchestration-job-1-failed', 'meta-harness-pipeline-thread-1-failed']) {
+      const rows = await sendNotification({ ...base, eventId });
+      expect(rows).toMatchObject([{ channel: 'os', status: 'dry-run' }]);
+      expect(rows.response).toMatchObject({ status: 'skipped', dry: true });
+    }
+    // An explicit --respond is the operator's own request and still dispatches.
+    const explicit = await sendNotification({ ...base, eventId: 'meta-harness-pipeline-thread-2-failed', respondExplicit: true });
+    expect(explicit.response).toMatchObject({ status: 'dispatching', dry: true });
+    // --no-respond never reaches the responder at all.
+    expect((await sendNotification({ ...base, eventId: 'meta-harness-pipeline-thread-3-failed', respond: false })).response).toBeUndefined();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('still lets the responder handle a standalone scheduler failure', async () => {
+    const { writeResponderConfig } = await import('./responder.mjs');
+    writeResponderConfig({ enabled: true, skip_sources: [] });
+    const { sendNotification } = await core();
+    const rows = await sendNotification({ title: 'Scheduled task failed: system-monitor traffic', message: 'exit 1',
+      source: 'automations', eventId: 'plugin-task-node-system-monitor-traffic-fixture', severity: 'high',
+      channels: ['os'], config: { os: {} }, dry: true });
+    expect(rows.response).toMatchObject({ status: 'dispatching', dry: true });
+  });
+
   it('records routine usage signals once without calling either configured channel', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch');
     const { sendNotification, readNotificationLedger } = await core();

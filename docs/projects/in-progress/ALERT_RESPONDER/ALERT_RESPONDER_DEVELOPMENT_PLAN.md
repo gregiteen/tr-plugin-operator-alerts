@@ -53,3 +53,7 @@ Test fair inspection under rate limits and recovery of an exact unattended stall
 ## AI Models integration AIM-13
 
 Expose the notification module in the manifest, run configured gates and verify host resolution with the AI Models native caller.
+
+## Metaharness outcome loop AR-10
+
+Add the shared matcher, apply it in admission, reconcile, legacy replay and the detached runner, and carry the explicit `--respond` marker. Cover new events, legacy records, an explicit reply and a standalone scheduler failure with dry-run fixtures. Release through the plugin path, then verify live on the Mac mini by sending one `meta-harness-pipeline-` test event with `--dry-run` and running `alerts responder-reconcile --dry-run --json` to confirm no `would-dispatch` for retained outcome records.
