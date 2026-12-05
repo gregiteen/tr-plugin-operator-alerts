@@ -1,52 +1,49 @@
 ---
-type: Guide
-title: OpenWiki Quickstart
-description: Learn how to navigate and use OpenWiki, the documentation and knowledge graph system for Total Recall projects.
-tags: [wiki, documentation, knowledge-graph]
+type: guide
+title: Operator Alerts Quickstart
+description: Entry point to the Operator Alerts plugin (`total-recall alerts`) with a map of every OpenWiki page and the commands to start with.
+tags: [operator-alerts, quickstart, navigation]
 sources:
   - id: openwiki-source-2ce721d3119927128e317e53
     resource: repo://INSTRUCTIONS.md
 generated: { by: "openwiki/0.7.3", at: "2026-11-09T22:07:13.679Z" }
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-12T21:44:55.834Z
 ---
 
-# OpenWiki Quickstart
+# Operator Alerts Quickstart
 
-OpenWiki is the documentation and knowledge graph system integrated with Total Recall. It provides just-in-time context for codebases, architectures, and technical decisions.
+`tr-plugin-operator-alerts` (plugin id `operator-alerts`, version 1.1.14 in [package.json](../package.json) and [plugin.json](../plugin.json)) sends operator alerts from agents, scripts and scheduled tasks to desktop, email, SMS, Telegram, Slack, Discord, webhook, GitHub issue and Web Push channels. It records an incident, a delivery ledger and history for every non-dry send. It can also start a Metaharness agent to investigate a delivered failure alert. The CLI is `total-recall alerts` ([cli.mjs](../cli.mjs), [plugin.json](../plugin.json) `cli`).
 
-## Key Features
-
-- **Evidence-backed documentation** - All claims are tied to source code evidence (repo://INSTRUCTIONS.md)
-- **Knowledge graph** - Relationships between concepts and components
-- **Just-in-time context** - Retrieve relevant information as needed
-- **Automatic regeneration** - Pages update automatically from source changes (repo://INSTRUCTIONS.md)
-
-## Getting Started
-
-1. Use `openwiki_search` to find relevant pages when unfamiliar architecture or dependencies affect your task
-2. Read complete sections with `openwiki_read` when deeper understanding is needed
-3. Check workspace membership using `openwiki_list_workspaces` or `openwiki_list_wikis`
-
-## Best Practices
-
-- Use OpenWiki retrieval tools for just-in-time context rather than preloading
-- Treat source code and tests as authoritative over documentation
-- Prefer creating new documentation through code changes and letting OpenWiki regenerate pages
-
-## Maintenance
-
-OpenWiki pages are automatically regenerated from source code changes. To manually refresh pages:
+## First commands
 
 ```bash
-total-recall openwiki regenerate
+total-recall alerts --help                    # usage text from cli.mjs
+total-recall alerts config                    # merged config (secret names only)
+total-recall alerts test                      # dry-run every configured channel
+total-recall alerts send --title T --message M [--channels os,email] [--event-id ID] [--dry-run] [--json]
+total-recall alerts status --json [--check]   # configured routes and redacted receipts
+total-recall alerts log --limit 20 --json     # recent ledger rows
 ```
 
-## Troubleshooting
+The full command list is in [CLI Reference](operations/cli.md).
 
-If retrieval tools are unavailable, read `openwiki/quickstart.md` directly and follow its links to relevant pages.
+## Page map
 
-<!-- openwiki: broken internal link [../architecture/core.md] file "../architecture/core.md" does not exist. Fix the href or restore the target, then delete this comment. -->
-<!-- openwiki: broken internal link [../operations/channels.md] file "../operations/channels.md" does not exist. Fix the href or restore the target, then delete this comment. -->
-For more information, see the [Core Architecture](../architecture/core.md) and [Operations](../operations/channels.md) pages.
+| Area | Page |
+| --- | --- |
+| Components, state files, configuration layering | [Core Architecture](architecture/core.md) |
+| Alert source identity, owner resolution, incidents | [Source Context and Incidents](architecture/source-context.md) |
+| Step-by-step send flow | [Dispatch Workflow](workflows/dispatch.md) |
+| Automatic investigation of failure alerts | [Alert Responder](workflows/responder.md) |
+| Channel configuration and adapters | [Channel Operations](operations/channels.md) |
+| Web Push enrollment and delivery | [Web Push](operations/web-push.md) |
+| Every subcommand and flag | [CLI Reference](operations/cli.md) |
+| Dispatch Watch Home panel and incident inbox | [Dispatch Watch UI](operations/dispatch-watch.md) |
+| Credential access through Auth | [Auth Integration](integrations/auth.md) |
+
+Section indexes: [architecture](architecture/index.md), [workflows](workflows/index.md), [operations](operations/index.md), [integrations](integrations/index.md).
+
+## Working rules
+
+- Treat source and tests ([alerts.spec.mjs](../alerts.spec.mjs), [responder.spec.mjs](../responder.spec.mjs), [webpush.spec.mjs](../webpush.spec.mjs), [auth-client.spec.mjs](../auth-client.spec.mjs)) as authoritative over these pages. Run them with `npm test` (`vitest run *.spec.mjs`, [package.json](../package.json)).
+- The `openwiki/` dot files are maintained by the OpenWiki plugin; do not edit them.
+- Project documents live under [docs/projects/in-progress](../docs/projects/in-progress) (`ALERT_RESPONDER`, `OPERATOR_ALERTS_CARD`); the repository [README](../README.md) and [docs/QUICKSTART.md](../docs/QUICKSTART.md) carry setup text.

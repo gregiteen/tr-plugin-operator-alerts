@@ -1,121 +1,58 @@
 ---
-type: workflow
+type: guide
 title: Dispatch Workflow
-description: Step-by-step workflow for dispatching alerts across configured channels.
-tags: [workflow, alerts, notifications]
+description: Step-by-step flow of `total-recall alerts send`, from validation through channel delivery, ledger writes and the responder handoff.
+tags: [workflow, alerts, notifications, dispatch]
 sources:
   - id: openwiki-source-6e6e0516c7e2cc93dd718b69
     resource: repo://cli.mjs
   - id: openwiki-source-d96a646af58ee94a8d28d637
     resource: repo://notify-core.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-09T22:07:13.679Z" }
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-17T10:21:55.004Z
 ---
 
 # Dispatch Workflow
 
-This document outlines the step-by-step process for dispatching alerts through the operator alerts system, including configuration, execution, and auditing.
+Entry points: `alerts send` and `alerts test` in [cli.mjs:156](../../cli.mjs), implemented by `sendNotification` in [notify-core.mjs:527](../../notify-core.mjs).
 
-## Overview
+## 1. Request
 
-The dispatch workflow ensures alerts are sent to one or more configured channels (e.g., email, SMS, Slack) with support for idempotency, quiet hours, and audit logging. The process involves:
-
-1. **Request Initiation**: Triggering a notification with required metadata.
-2. **Configuration Loading**: Merging settings from global, project, and explicit sources.
-3. **Channel Execution**: Validating and dispatching alerts through each channel adapter.
-4. **Audit Logging**: Recording outcomes in the notification ledger and history.
-
-## Step-by-Step Workflow
-
-### 1. Request Initiation
-
-A notification request is initiated with the following parameters:
-
-- **Title**: Short summary of the alert.
-- **Message**: Detailed description of the alert.
-- **Channels**: Comma-separated list of target channels (e.g., `email,sms,slack`).
-- **Event ID** (optional): Unique identifier for deduplication.
-- **Severity**: `info`, `high`, or `critical` (affects quiet hours suppression).
-- **Source**: Origin of the alert (e.g., `monitoring`, `ci`).
-
-Example CLI command:
 ```bash
-total-recall alerts send --title "Service Down" --message "The API service is unresponsive." --channels email,slack --severity high
+total-recall alerts send --title "Service Down" --message "API unresponsive" \
+  --channels email,slack --severity high --source my-plugin --event-id my-plugin-down-1 --json
 ```
 
-### 2. Configuration Loading
+Flags ([cli.mjs:8](../../cli.mjs)): `--title`, `--message` (both required for `send`), `--channels` (comma list; default is every configured channel, or `os` when none is configured), `--event-id`, `--context-json`, `--systemd-failure --component ID --unit SERVICE`, `--incident-url`, `--decision-question`, `--severity info|high|critical` (default `info`; `high` when `--systemd-failure`), `--source`, `--failure`, `--respond`, `--no-respond`, `--quiet-hours 22-7`, `--config FILE`, `--dry-run`, `--json`. `alerts test` is a dry run of every configured channel with a fixed title.
 
-The system loads and merges configuration from these sources (later values override earlier ones):
+A decision alert (`--decision-question`, at most 500 characters) needs both a stable event ID and an owner `--source`; the question is appended to the message as `Decision needed: …` and the Telegram adapter sends it as a force-reply message. Event IDs that do not match `^[\w.:-]{1,256}$` are replaced with `event-<sha256>`. The source must match `^[a-z][a-z0-9-]{0,63}$` or it is recorded empty.
 
-1. **Global Config**: `~/.total-recall/notifications/config.json`
-2. **Project Config**: `<repo>/.agent/notify.json`
-3. **Explicit Config**: File specified via `--config` flag
+## 2. Incident and suppression
 
-Each channel's configuration must include required fields (e.g., `key_secret`, `to`, `from`). Credentials are resolved via the Total Recall secret store.
+Non-dry sends persist the incident ([Source Context and Incidents](../architecture/source-context.md)). Usage signals from `meta-harness` and `ai-models` without a decision question stop here with an `internal`/`suppressed`/`no-operator-decision` ledger row.
 
-### 3. Channel Execution
+## 3. Per-channel delivery
 
-For each channel, the system performs these steps:
+For each distinct channel, in order:
 
-1. **Validation**: Checks for required fields and resolves secrets.
-2. **Idempotency Check**: Skips if the `eventId` was already processed for this channel.
-3. **Quiet Hours**: Suppresses non-critical alerts during configured hours (unless overridden).
-4. **Reservation**: Reserves the `eventId` to prevent concurrent submissions.
-5. **Dispatch**: Sends the alert via the channel adapter (e.g., SMTP2GO for email).
-6. **Verification**: Confirms the provider accepted the alert.
+1. Unknown channel → `failed`, error `Notification channel is unavailable`.
+2. Quiet hours: when `--quiet-hours S-E` matches the current local hour and severity is not `high` or `critical`, every channel except `os` is `suppressed` with reason `quiet-hours`. Ranges may wrap midnight.
+3. Duplicate: an earlier `accepted` ledger row for the same channel and incident (or event ID and source) gives `duplicate`.
+4. Reservation (non-dry, with an event ID): a reservation record per source, event and channel. `accepted` → `duplicate`; an existing non-`retryable` record → `pending` ("Prior submission requires reconciliation"); a version conflict → `pending`.
+5. The adapter runs ([Channel Operations](../operations/channels.md)). Success gives `accepted` (or `dry-run`); an error gives `failed` with a redacted error, plus `outcome: "unknown"` if a request was already attempted.
+6. The reservation becomes `accepted`, `unknown` (attempted) or `retryable`, and the row is appended to `sent.jsonl`. If these writes fail, the row gets `persistence: "unverified"`.
 
-### 4. Audit Logging
+After the loop, a history row is appended when any channel was accepted; failure there marks accepted rows `persistence: "unverified"`.
 
-Outcomes are recorded in:
+The CLI exits 1 when any row is `failed` or `pending`, or has unverified persistence. With `--dry-run --json`, each row also carries `source_context`.
 
-- **Ledger**: `~/.total-recall/notifications/sent.jsonl` (machine-readable)
-- **History**: `~/.total-recall/notifications/notification-history.jsonl` (human-readable)
+## 4. Responder handoff
 
-Each entry includes:
+The CLI sets `respond` for `--respond`, `--failure`, `--systemd-failure`, or `--source automations`, unless `--no-respond` or `alerts test`. `sendNotification` calls `respondToAlert` when `respond` is true, there is no decision question, and either the event is a System Monitor pressure event or at least one row is not `duplicate`. The responder result is printed to stderr as `responder: <status> (<reason>)`; it is not part of the JSON rows. See [Alert Responder](responder.md).
 
-- `status`: `accepted`, `failed`, `suppressed`, etc.
-- `provider_id`: Provider-assigned identifier (if applicable).
-- `persistence`: `unverified` if ledger write failed.
+Decision replies take a different route: `alerts telegram-replies` polls Telegram and hands an authenticated reply to the responder ([notify-core.mjs:264](../../notify-core.mjs)).
 
-## Key Features
+## Related pages
 
-- **Idempotency**: Duplicate alerts are skipped based on `eventId`.
-- **Quiet Hours**: Non-critical alerts are suppressed during configured hours.
-- **Dry Runs**: Test channel configurations with `--dry-run`.
-- **Multi-Channel**: Simultaneous dispatch to multiple channels.
-- **Auditability**: Full history of alerts and transmission results.
-
-## Diagrams
-
-### Dispatch Sequence
-```mermaid
-sequenceDiagram
-    participant CLI as CLI Command
-    participant Core as notify-core.mjs
-    participant Channel as Channel Adapter
-    participant Auth as Secret Store
-    participant Ledger as sent.jsonl
-
-    CLI->>Core: Send Alert (title, message, channels)
-    Core->>Auth: Fetch Secrets (key_secret, url_secret)
-    Core->>Channel: Dispatch Alert
-    Channel-->>Core: Response (accepted/failed)
-    Core->>Ledger: Record Outcome
-    Core-->>CLI: Return Results
-```
-
-### Configuration Layering
-```mermaid
-graph TD
-    A[Global Config] --> C[Merged Config]
-    B[Project Config] --> C
-    D[Explicit Config] --> C
-    C --> E[Channel Adapters]
-```
-
-## Related Pages
-
-- [Channel Operations](../operations/channels.md)
 - [Core Architecture](../architecture/core.md)
+- [Channel Operations](../operations/channels.md)
+- [CLI Reference](../operations/cli.md)

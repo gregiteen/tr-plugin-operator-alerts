@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # Files
 
-- [OpenWiki Quickstart](quickstart.md) - Learn how to navigate and use OpenWiki, the documentation and knowledge graph system for Total Recall projects.
+- [Operator Alerts Quickstart](quickstart.md) - Entry point to the Operator Alerts plugin with a map of every OpenWiki page and first commands.
 
 # Directories
 

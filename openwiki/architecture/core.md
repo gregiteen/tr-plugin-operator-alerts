@@ -1,11 +1,8 @@
 ---
 type: architecture
 title: Core Architecture
-description: Overview of the core system components and their interactions in the operator alerts system.
-tags: [architecture, notifications, alerts]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-17T10:21:55.004Z
+description: Components, persisted state and configuration layering of the Operator Alerts plugin.
+tags: [architecture, notifications, alerts, state]
 sources:
   - id: openwiki-source-42e1bef72df8539842a14a49
     resource: repo://docs/projects/in-progress/OPERATOR_ALERTS_CARD/OPERATOR_ALERTS_CARD_ARCHITECTURE.md
@@ -16,74 +13,61 @@ generated: { by: "openwiki/0.7.3", at: "2026-11-09T22:07:13.679Z" }
 
 # Core Architecture
 
-The operator alerts system is designed to send notifications across multiple channels (e.g., email, SMS, Slack) with a focus on configurability, reliability, and auditability. Below is an overview of the core components and their interactions.
+Operator Alerts is a Total Recall plugin whose runtime module is [notify-core.mjs](../../notify-core.mjs) (`runtime.modules.notifications` in [plugin.json](../../plugin.json)). The CLI handler [cli.mjs](../../cli.mjs) calls it; a router, a detached responder and a browser panel sit around it.
 
-## System Components
+## Modules
 
-### 1. **Notification Core (`notify-core.mjs`)**
-The central module responsible for dispatching alerts to configured channels. Key features:
+| File | Role |
+| --- | --- |
+| [notify-core.mjs](../../notify-core.mjs) | `sendNotification`, channel adapters, config loading, ledger, history, reservations, incidents, receipts, `notificationStatus`, Telegram reply polling |
+| [source-context.mjs](../../source-context.mjs) | Redaction (`safeAlertText`), source context capture, owner resolution — see [Source Context and Incidents](source-context.md) |
+| [responder.mjs](../../responder.mjs), [responder-run.mjs](../../responder-run.mjs), [responder-reconcile.mjs](../../responder-reconcile.mjs) | Automatic investigation of delivered alerts — see [Alert Responder](../workflows/responder.md) |
+| [pressure-response.mjs](../../pressure-response.mjs) | Recognises System Monitor pressure events (`mesh-pressure-<24 hex>`) and verifies them against the System Monitor plugin |
+| [webpush.mjs](../../webpush.mjs), [push-subscriptions.mjs](../../push-subscriptions.mjs), [push-http.mjs](../../push-http.mjs), [push-router.mjs](../../push-router.mjs), [push-auth.mjs](../../push-auth.mjs), [push-cli.mjs](../../push-cli.mjs) | Web Push channel — see [Web Push](../operations/web-push.md) |
+| [auth-client.mjs](../../auth-client.mjs) | Secret reads through `total-recall auth secret` — see [Auth Integration](../integrations/auth.md) |
+| [ssss-store.mjs](../../ssss-store.mjs) | Binds `PluginStateStore` to the installed `total-recall-brain` package (or `TR_PACKAGE_ROOT`) and adds `writeInProcess` / `appendInProcess` |
+| [ui/home.js](../../ui/home.js), [ui/push.js](../../ui/push.js), [ui/chunks](../../ui/chunks) | Browser panels — see [Dispatch Watch UI](../operations/dispatch-watch.md) |
 
-- **Channel Adapters**: Supports multiple notification channels (e.g., `os`, `email`, `sms`, `slack`, `discord`, `telegram`, `webhook`, `github`).
-- **Configuration Management**: Loads settings from multiple sources (e.g., `.agent/notify.json`, `config.json`).
-- **Secret Management**: Integrates with the Total Recall secret store for secure credential handling.
-- **Ledger and History**: Maintains records of sent notifications in `sent.jsonl` and `notification-history.jsonl`.
+`ssss-store.mjs` throws at import if `TR_PACKAGE_ROOT` does not point to a package named `total-recall-brain`.
 
-### 2. **Operator Alerts Card (`OPERATOR_ALERTS_CARD`)**
-A UI component embedded in the Total Recall workbench for managing and monitoring alerts. Features:
+## State on disk
 
-- **Screen State Machine**: Tracks active screens (`dispatch`, `channels`, `test`, `log`).
-- **Token Hierarchy**: Uses CSS custom properties for styling (e.g., `--surface-card`, `--text-primary`).
-- **Verification Contracts**: Includes unit tests and programmatic validators.
+State root is `TR_NOTIFY_HOME`, default `~/.total-recall/notifications` ([notify-core.mjs:20](../../notify-core.mjs)). All files are `PluginStateStore` documents owned by plugin `operator-alerts`.
 
-## Key Interactions
+| Path under the root | Content |
+| --- | --- |
+| `config.json` | Saved channel settings (`alerts config set`) |
+| `sent.jsonl` | Delivery ledger: one row per channel result, plus `internal` rows for suppressed usage signals |
+| `notification-history.jsonl` | One row per send with at least one accepted channel: title, message, results, severity, source |
+| `reservations/<sha256>.json` | Per source/event/channel reservation (`reserved`, `accepted`, `unknown`, `retryable`) |
+| `incidents/<incident id>.json` | Retained incident (see [Source Context and Incidents](source-context.md)) |
+| `acknowledgements/<receipt>.json` | Operator acknowledgement of a delivery receipt |
+| `telegram-decisions-<sha256 of chat>.json` | Telegram decision messages, update offset and pending replies; messages expire after 7 days (`DECISION_TTL_MS`) |
+| `web-push-subscriptions.json` | Enrolled Web Push subscriptions |
+| `responder.json`, `responder.jsonl`, `responses/<key>.json` | Responder policy, responder ledger, per-condition response records |
 
-### Notification Flow
-1. **Request Initiation**: A notification request is triggered with details like `title`, `message`, and `channels`.
-2. **Configuration Loading**: The system loads and merges settings from:
-   - Global config (`config.json`).
-   - Project-specific config (`.agent/notify.json`).
-   - Explicit overrides (if provided).
-3. **Channel Execution**: For each channel:
-   - Validates required fields (e.g., `to`, `from`, `key_secret`).
-   - Checks for duplicates or quiet hours suppression.
-   - Dispatches the alert via the appropriate adapter.
-4. **Audit Logging**: Records the outcome in `sent.jsonl` and `notification-history.jsonl`.
+## Configuration layering
 
-### State Management
-- **Reservations**: Ensures idempotency by reserving event IDs before dispatch.
-- **Persistence**: Uses `PluginStateStore` for atomic writes to ledger and history files.
+`loadConfig(cwd, explicit)` merges three layers per channel, later keys overriding earlier ones ([notify-core.mjs:217](../../notify-core.mjs)):
 
-## Diagrams
-
-### Notification Dispatch Flow
-```mermaid
-sequenceDiagram
-    participant UI as Operator Alerts Card
-    participant Core as notify-core.mjs
-    participant Channel as Notification Channel (e.g., Slack)
-    participant Auth as Secret Store
-    participant Ledger as sent.jsonl
-
-    UI->>Core: Send Notification (title, message, channels)
-    Core->>Auth: Fetch Secrets (key_secret, url_secret)
-    Core->>Channel: Dispatch Alert
-    Channel-->>Core: Response (accepted/failed)
-    Core->>Ledger: Record Outcome
-    Core-->>UI: Return Results
-```
-
-### Configuration Layering
 ```mermaid
 graph TD
-    A[Global Config (config.json)] --> C[Merged Config]
-    B[Project Config (.agent/notify.json)] --> C
-    D[Explicit Overrides] --> C
-    C --> E[Channel Adapters]
+    A["Saved settings: config.json (alerts config set)"] --> D[Merged per-channel config]
+    B["Project: <cwd>/.agent/notify.json"] --> D
+    C["--config file"] --> D
+    D --> E[Channel adapters]
 ```
 
-## Key Features
-- **Idempotency**: Duplicate notifications are detected and skipped.
-- **Quiet Hours**: Non-critical alerts can be suppressed during specified hours.
-- **Dry Runs**: Supports testing without actual dispatch.
-- **Multi-Channel**: Simultaneously sends alerts to multiple channels.
-- **Auditability**: Full history of notifications is maintained for compliance and debugging.
+`validateSettings` rejects any channel without an adapter (except `expo`), non-object channel configs, plain `key`, `token`, `password`, `api_key` or `url` fields, and `*_secret` values not matching `^[A-Z][A-Z0-9_]*$`. A `webpush` config may only contain `endpoint_origins` and `navigate`.
+
+## Dispatch outline
+
+1. `sendNotification` sanitises title (200 chars), message (2000), event ID and source with `safeAlertText`, captures source context and persists the incident (non-dry runs).
+2. Usage-signal alerts from `meta-harness` (`meta-harness-(runaway|usage|wall)-` event IDs) and `ai-models` (title `Ecosystem Spend/Velocity Alert…`) without a decision question are recorded as an `internal` row with status `suppressed` and reason `no-operator-decision`.
+3. For each channel: quiet-hours check, ledger duplicate check, reservation, adapter call, ledger and reservation write.
+4. If any channel was accepted, a history row is appended.
+5. The responder is offered the alert unless `respond` is false. See [Dispatch Workflow](../workflows/dispatch.md) for details.
+
+## Scheduled tasks
+
+[plugin.json](../../plugin.json) `tasks` declares two every-minute tasks: `telegram-replies --json` (placement `selected-node`, timeout 30000 ms) and `responder-reconcile --json` (placement `per-node`, timeout 60000 ms).
