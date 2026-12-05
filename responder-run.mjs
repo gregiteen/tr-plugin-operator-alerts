@@ -4,11 +4,13 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { PluginStateStore } from './ssss-store.mjs';
-import { buildTask, gitRoot, scheduledFailure, saveResponse } from './responder.mjs';
 import { pressureEvent, pressureWorkspace } from './pressure-response.mjs';
+import { nativeHostRoot, PluginStateStore } from './ssss-store.mjs';
+import { buildTask, saveResponse } from './responder.mjs';
+import { parseSourceContext, safeAlertText, verifyLocalOwner } from './source-context.mjs';
 
 const STEP_TIMEOUT_MS = 120_000;
 const SETTLE_MS = 45_000;
@@ -30,9 +32,9 @@ export const isRepairAlert = record => record?.source === 'system-monitor';
 /** Metaharness owns the choice of harness and the run. The task goes in on stdin, never on a command line. */
 export function dispatchRequest(record, agent, model, backgroundKey) {
   return {
-    agent, cwd: record.workspace || os.homedir(), prompt: record.task,
+    agent, cwd: record.workspace, prompt: record.task,
     ...(isRepairAlert(record) ? { role: 'repair' } : {}),
-    // Alert responses are priority 1: Metaharness drains them ahead of every other queued job.
+    // Metaharness drains critical alerts immediately after mission work.
     priority: 'critical',
     permissions: { read: true, write: !record.pressure && record.verified_owner === true && record.allow_verified_deploys === true }, maxTurns: record.max_turns,
     ...(model ? { model } : {}),
@@ -53,8 +55,8 @@ function lastJson(text) {
 // Fixed or owner-reported reasons only: raw command output can carry private data.
 function reason(step, result, reply) {
   if (result.error?.code === 'ETIMEDOUT') return `Metaharness ${step} did not answer in time`;
-  if (typeof reply?.error === 'string') return reply.error.slice(0, 300);
-  if (typeof reply?.status?.result?.error === 'string') return reply.status.result.error.slice(0, 300);
+  if (typeof reply?.error === 'string') return safeAlertText(reply.error, 300);
+  if (typeof reply?.status?.result?.error === 'string') return safeAlertText(reply.status.result.error, 300);
   return `Metaharness ${step} exited ${result.status ?? 'without a status'}`;
 }
 
@@ -69,8 +71,53 @@ function harnessRunner(run, env, timeout = STEP_TIMEOUT_MS) {
   };
 }
 
-export function observeResponseJob(job, { run = spawnSync, env = process.env, result = true } = {}) {
-  const observed = harnessRunner(run, env, 5_000)(result
+const shellWord = value => "'" + value.replaceAll("'", "'\\''") + "'";
+
+async function loadMesh() {
+  const { loadPluginModule } = await import(pathToFileURL(path.join(nativeHostRoot, 'src/core/plugin-runtime.mjs')).href);
+  return loadPluginModule('mesh', 'mesh');
+}
+
+async function meshRunner(node, args, input, timeoutMs = STEP_TIMEOUT_MS) {
+  try {
+    const mesh = await loadMesh();
+    const reply = await mesh.execMeshCommand(node, ['exec', 'total-recall', ...args.map(shellWord)].join(' '), { input, timeoutMs });
+    return { ok: reply.success, result: { status: reply.success ? 0 : reply.exitCode }, reply: lastJson(reply.stdout) };
+  } catch { return { ok: false, result: { error: { code: 'MESH_UNAVAILABLE' } }, reply: null }; }
+}
+
+export function ownerRequest(alert) {
+  return { source: safeAlertText(alert.source, 64), title: safeAlertText(alert.title, 500),
+    eventId: safeAlertText(alert.eventId, 256), sourceContext: parseSourceContext(alert.sourceContext) };
+}
+
+async function findOwner(alert, preferredNode) {
+  if (!preferredNode) {
+    const local = verifyLocalOwner(alert);
+    if (local) return local;
+  }
+  const mesh = await loadMesh();
+  if (!await mesh.ensureMeshStatus()) return null;
+  if (preferredNode && mesh.findMeshNode(preferredNode)?.self) return verifyLocalOwner(alert);
+  const peers = mesh.listEnrichedMeshNodes().filter(node => !node.self && node.online && node.access?.ssh_user);
+  const target = preferredNode ? mesh.findMeshNode(preferredNode)?.hostname : null;
+  const candidates = preferredNode ? peers.filter(node => node.hostname === target) : peers;
+  const input = JSON.stringify(ownerRequest(alert));
+  const checked = await Promise.all(candidates.map(async node => {
+    const { ok, reply } = await meshRunner(node.hostname, ['alerts', 'responder-owner', '--json'], input, 12_000);
+    return ok && reply?.ok && typeof reply.owner?.workspace === 'string' && path.isAbsolute(reply.owner.workspace)
+      ? { ...reply.owner, node: node.hostname } : null;
+  }));
+  const matches = checked.filter(Boolean);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function jobRunner(node, run, env, timeout = STEP_TIMEOUT_MS) {
+  return node ? (args, input) => meshRunner(node, ['meta-harness', ...args], input, timeout) : harnessRunner(run, env, timeout);
+}
+
+export async function observeResponseJob(job, { run = spawnSync, env = process.env, result = true, node } = {}) {
+  const observed = await jobRunner(node, run, env, 5_000)(result
     ? ['watch', '--result', job, '--tail', '1', '--json']
     : ['watch', job, '--tail', '1']);
   const reply = observed.reply;
@@ -84,21 +131,20 @@ export function observeResponseJob(job, { run = spawnSync, env = process.env, re
   if (!terminal) return { state };
   const outcome = reply.outcome ?? reply.status.result;
   return { state, terminal, ok: outcome?.ok ?? reply.job?.ok, structured: outcome?.structured,
-    failureKind: outcome?.failureKind, error: typeof outcome?.error === 'string' ? outcome.error.slice(0, 300)
+    failureKind: outcome?.failureKind, error: typeof outcome?.error === 'string' ? safeAlertText(outcome.error, 300)
       : reason('job', observed.result, reply) };
 }
 
-export function stopResponseJob(job, { run = spawnSync, env = process.env } = {}) {
+export async function stopResponseJob(job, { run = spawnSync, env = process.env, node } = {}) {
   if (!/^[a-z0-9-]{1,120}$/.test(job)) return false;
-  const { ok, reply } = harnessRunner(run, env, 5_000)(['cancel', job, '--json']);
+  const { ok, reply } = await jobRunner(node, run, env, 15_000)(['cancel', job, '--json']);
   return ok && reply?.ok === true;
 }
 
 /** Reserve the exact job before launch so a dead runner can never hide a live job. */
 async function start(record, { run, env, settleMs, checkpoint }) {
-  const harness = harnessRunner(run, env);
-  const cwd = record.workspace || os.homedir();
-  const route = harness(['route', 'Investigate and repair the recorded operator alert', '--cwd', cwd,
+  const harness = jobRunner(record.execution_node, run, env);
+  const route = await harness(['route', 'Investigate and repair the recorded operator alert', '--cwd', record.workspace,
     ...(isRepairAlert(record) ? ['--role', 'repair'] : []), '--json']);
   const ranked = [{ harness: route.reply?.selected, model: route.reply?.model },
     ...(Array.isArray(route.reply?.candidates) ? route.reply.candidates : [])];
@@ -119,7 +165,7 @@ async function start(record, { run, env, settleMs, checkpoint }) {
       : undefined;
     const reserved = backgroundKey ? `request-${backgroundKey}` : null;
     await checkpoint({ agent, job: reserved });
-    const job = harness(['dispatch', '--stdin', '--background'], JSON.stringify(dispatchRequest(record, agent, model, backgroundKey)));
+    const job = await harness(['dispatch', '--stdin', '--background'], JSON.stringify(dispatchRequest(record, agent, model, backgroundKey)));
     if (job.reply?.held === true && job.reply?.queued === true && typeof job.reply.job === 'string') {
       return { agent, job: job.reply.job, log: job.reply.log ?? null, state: 'queued', ...(tried.length ? { tried } : {}) };
     }
@@ -135,9 +181,9 @@ async function start(record, { run, env, settleMs, checkpoint }) {
       // admission fails within the first seconds, so watch it through that window before calling it started.
       let watch;
       for (let waited = 0; ; waited += SETTLE_STEP_MS) {
-        watch = observeResponseJob(found.job, { run, env, result: false });
+        watch = await observeResponseJob(found.job, { run, env, result: false, node: record.execution_node });
         if (watch.terminal || waited >= settleMs) break;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(SETTLE_STEP_MS, settleMs - waited));
+        await delay(Math.min(SETTLE_STEP_MS, settleMs - waited));
       }
       if (!watch.terminal || watch.ok === true) return { ...found, state: watch.state, ...(tried.length ? { tried } : {}) };
       last = { ...found, error: watch.error };
@@ -151,13 +197,13 @@ async function start(record, { run, env, settleMs, checkpoint }) {
  * @returns {Promise<object>} the updated record
  */
 export async function runResponse(recordPath, { run = spawnSync, env = process.env, settleMs = SETTLE_MS,
-  now = Date.now, resolvePressureWorkspace = pressureWorkspace } = {}) {
+  now = Date.now, resolveOwner = findOwner, resolvePressureWorkspace = pressureWorkspace } = {}) {
   const file = new PluginStateStore(recordPath, 'operator-alerts');
   const pending = file.read(null);
   if (!pending || pending.status !== 'dispatching' || (!pending.incident && typeof pending.task !== 'string')) {
     throw new Error('No pending alert response in this record');
   }
-  let record = pending;
+  let record;
   if (pending.incident && pressureEvent(pending.incident)) {
     const workspace = pending.pressure && await resolvePressureWorkspace(pending.workspace);
     if (!workspace) {
@@ -169,26 +215,27 @@ export async function runResponse(recordPath, { run = spawnSync, env = process.e
         'Diagnose the verified System Monitor pressure episode in the registered System Monitor workspace.',
         'Perform read-only diagnosis with the Total Recall CLI. Read current telemetry and historical samples for the affected node, identify the responsible service if possible, and verify whether pressure has cleared.',
         'The episode identifies an affected machine. It does not authorize code, data, service, or deployment changes.',
-        JSON.stringify(pending.pressure),
+        JSON.stringify({ pressure: pending.pressure, incident_id: pending.incident.incidentId,
+          source_context: pending.incident.sourceContext }),
         'Return the required structured result with observed evidence. Use resolved only when live telemetry confirms recovery. Use blocked to identify the service and authorization needed for an unresolved condition, or retry for transient missing evidence.',
       ].join('\n\n') };
-  } else if (pending.incident) {
-    const scheduled = scheduledFailure(pending.incident);
-    let root = pending.source === 'meta-harness' ? null : gitRoot(pending.cwd);
-    if (scheduled) {
-      const binary = env.TOTAL_RECALL_BIN || 'total-recall';
-      const script = binary.endsWith('.mjs');
-      const result = run(script ? process.execPath : binary,
-        [...(script ? [binary] : []), 'plugin', 'info', scheduled.id, '--json'],
-        { env, encoding: 'utf8', timeout: STEP_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
-      const plugin = result.status === 0 && lastJson(result.stdout);
-      root = scheduled.id !== 'meta-harness' && plugin?.id === scheduled.id && plugin.valid === true && plugin.linked === true
-        ? gitRoot(plugin.source?.ref) : null;
+  } else {
+    const origin = pending.incident?.sourceContext?.origin;
+    const verifiedOrigin = origin?.verified === true && origin.source === pending.incident.source;
+    let owner;
+    try { owner = verifiedOrigin && await resolveOwner(pending.incident, pending.repair_node); }
+    catch { /* An unavailable registry cannot grant an owner. */ }
+    if (!owner) {
+      return saveResponse(file, { ...pending, workspace: null, verified_owner: false, status: 'blocked',
+        finished_at: new Date(now()).toISOString(), error: verifiedOrigin
+          ? 'No unique registered owner checkout was verified on an enrolled node.'
+          : 'The alert origin could not be bound to the claimed repair source.' });
     }
-    record = { ...pending, workspace: root || pending.workspace, verified_owner: Boolean(root),
-      task: buildTask(pending.incident, { owner: { verified: Boolean(root) }, allowVerifiedDeploys: pending.allow_verified_deploys }) };
-    if (pending.previous_job) record.task += `\n\nPrevious response job: ${pending.previous_job}. Read its exact receipt and verify any prior effects before repeating work.`;
+    record = { ...pending, workspace: owner.workspace, execution_node: owner.node || null, owner_project: owner.name,
+      owner_project_id: owner.projectId, verified_owner: true,
+      task: buildTask(pending.incident, { owner: { ...owner, verified: true }, allowVerifiedDeploys: pending.allow_verified_deploys }) };
   }
+  if (pending.previous_job) record.task += `\n\nPrevious response job: ${pending.previous_job}. Read its exact receipt and verify any prior effects before repeating work.`;
   const started = await start(record, { run, env, settleMs, checkpoint: async change => {
     record = { ...record, ...change };
     await file.writeInProcess(record);

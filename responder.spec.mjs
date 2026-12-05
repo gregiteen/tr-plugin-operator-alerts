@@ -16,10 +16,12 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-const alert = { title: 'Scheduled task failed: git cli update --scheduled', message: 'exit 1', source: '', eventId: 'e-1', severity: 'info' };
+const alert = { title: 'Scheduled task failed: git cli update --scheduled', message: 'exit 1', source: 'fixture',
+  eventId: 'e-1', severity: 'info', sourceContext: { origin: { source: 'fixture', verified: true } } };
 const on = { enabled: true, workspace: null, max_per_hour: 2, cooldown_hours: 6, skip_sources: ['meta-harness'], max_turns: 60, max_budget_usd: null };
 const now = Date.parse('2026-11-24T12:00:00Z');
 const fakeSpawn = () => vi.fn(() => ({ pid: 4242, unref() {}, on() {} }));
+const registeredOwner = async () => ({ workspace: '/srv/work', name: 'fixture' });
 
 describe('responder decisions', () => {
   it('is off until enabled, and never answers its own alerts', async () => {
@@ -150,7 +152,7 @@ describe('send and runner', () => {
       watch: { ok: true, status: { state: 'running' } },
     });
     const file = recordPath(conditionKey(alert));
-    const out = await runResponse(file, { run, env: { TOTAL_RECALL_BIN: 'total-recall' }, settleMs: 0 });
+    const out = await runResponse(file, { run, resolveOwner: registeredOwner, env: { TOTAL_RECALL_BIN: 'total-recall' }, settleMs: 0 });
     expect(out).toMatchObject({ status: 'dispatched', agent: 'codex', job: 'job-9', log: '/tmp/job-9.log', state: 'running' });
     expect(run.mock.calls.map((c) => c[1][1])).toEqual(['route', 'dispatch', 'watch']);
     expect(run.mock.calls[0][1]).toEqual(expect.arrayContaining(['--cwd', '/srv/work']));
@@ -168,13 +170,14 @@ describe('send and runner', () => {
     const { respondToAlert, writeResponderConfig, recordPath, conditionKey } = await import('./responder.mjs');
     const { runResponse } = await import('./responder-run.mjs');
     writeResponderConfig({ enabled: true, workspace: '/srv/work' });
-    const monitor = { ...alert, source: 'system-monitor', eventId: 'sm-1', title: 'Disk space low on mac-mini' };
+    const monitor = { ...alert, source: 'system-monitor', eventId: 'sm-1', title: 'Disk space low on mac-mini',
+      sourceContext: { origin: { source: 'system-monitor', verified: true } } };
     await respondToAlert(monitor, { spawn: fakeSpawn(), now });
     const run = harness({
       route: { ok: true, selected: 'claude', model: 'claude-opus-5-5', candidates: [{ harness: 'codex', model: 'gpt-6.2-sol' }] },
       dispatch: { ok: true, job: 'job-r' }, watch: { status: { state: 'running' } },
     });
-    expect(await runResponse(recordPath(conditionKey(monitor)), { run, settleMs: 0 })).toMatchObject({ status: 'dispatched', agent: 'claude' });
+    expect(await runResponse(recordPath(conditionKey(monitor)), { run, resolveOwner: registeredOwner, settleMs: 0 })).toMatchObject({ status: 'dispatched', agent: 'claude' });
     expect(run.mock.calls[0][1]).toEqual(expect.arrayContaining(['--role', 'repair']));
     expect(JSON.parse(run.mock.calls[1][2].input)).toMatchObject({ agent: 'claude', model: 'claude-opus-5-5', role: 'repair', priority: 'critical' });
 
@@ -182,7 +185,7 @@ describe('send and runner', () => {
     writeResponderConfig({ enabled: true, workspace: '/srv/work' });
     await respondToAlert(alert, { spawn: fakeSpawn(), now });
     const plain = harness({ route: { ok: true, selected: 'codex' }, dispatch: { ok: true, job: 'job-p' }, watch: { status: { state: 'running' } } });
-    await runResponse(recordPath(conditionKey(alert)), { run: plain, settleMs: 0 });
+    await runResponse(recordPath(conditionKey(alert)), { run: plain, resolveOwner: registeredOwner, settleMs: 0 });
     expect(plain.mock.calls[0][1]).not.toContain('--role');
     expect(JSON.parse(plain.mock.calls[1][2].input).role).toBeUndefined();
   });
@@ -192,15 +195,39 @@ describe('send and runner', () => {
     const { runResponse } = await import('./responder-run.mjs');
     const repo = path.join(fs.realpathSync(home), 'owning-repo');
     fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
-    const incident = { ...alert, cwd: repo };
+    const { resolveLocalOwner } = await import('./source-context.mjs');
+    const incident = { ...alert, source: 'fixture', cwd: '/opt' };
+    const resolveOwner = evidence => resolveLocalOwner(evidence, {
+      plugins: [], projects: [{ name: 'fixture', path: repo, brainDir: path.join(repo, '.agent') }],
+    });
     writeResponderConfig({ enabled: true, allow_verified_deploys: true, workspace: '/srv/work' });
     await respondToAlert(incident, { spawn: fakeSpawn(), now });
     const run = harness({ route: { selected: 'codex' }, dispatch: { job: 'job-10' }, watch: { status: { state: 'running' } } });
-    const outcome = await runResponse(recordPath(conditionKey(incident)), { run, settleMs: 0 });
+    const outcome = await runResponse(recordPath(conditionKey(incident)), { run, resolveOwner, settleMs: 0 });
     expect(outcome).toMatchObject({ workspace: repo, verified_owner: true, status: 'dispatched' });
     const request = JSON.parse(run.mock.calls[1][2].input);
     expect(request.permissions.write).toBe(true);
     expect(request.prompt).toContain('passing gate receipt for the exact release revision');
+  });
+
+  it('blocks a claimed registered source when its observed origin cannot prove the binding', async () => {
+    const { respondToAlert, writeResponderConfig, recordPath, conditionKey } = await import('./responder.mjs');
+    const { runResponse } = await import('./responder-run.mjs');
+    const { captureSourceContext, resolveLocalOwner } = await import('./source-context.mjs');
+    const repo = path.join(fs.realpathSync(home), 'owning-repo');
+    fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
+    const registry = { plugins: [], projects: [{ name: 'fixture', path: repo, brainDir: path.join(repo, '.agent') }] };
+    const sourceContext = captureSourceContext(alert, { ...alert.sourceContext, kind: 'application' }, { ...registry, cwd: home });
+    expect(sourceContext.origin).toEqual({ verified: false });
+    const incident = { ...alert, sourceContext, cwd: home };
+    writeResponderConfig({ enabled: true, allow_verified_deploys: true, workspace: '/opt' });
+    await respondToAlert(incident, { spawn: fakeSpawn(), now });
+    const run = vi.fn();
+    const result = await runResponse(recordPath(conditionKey(incident)), {
+      run, resolveOwner: evidence => resolveLocalOwner(evidence, registry),
+    });
+    expect(result).toMatchObject({ status: 'blocked', workspace: null, verified_owner: false, source: incident.source });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('records failed launches for recovery and tries the next admitted harness after a confirmed startup failure', async () => {
@@ -211,7 +238,7 @@ describe('send and runner', () => {
     const file = recordPath(conditionKey(alert));
     await respondToAlert(alert, { spawn: fakeSpawn(), now });
     const refused = harness({ route: { ok: false, error: 'Included usage is exhausted' } });
-    expect(await runResponse(file, { run: refused, settleMs: 0, now: () => now })).toMatchObject({ status: 'failed', error: 'Included usage is exhausted' });
+    expect(await runResponse(file, { run: refused, resolveOwner: registeredOwner, settleMs: 0, now: () => now })).toMatchObject({ status: 'failed', error: 'Included usage is exhausted' });
     expect(decide({ alert, config: readResponderConfig(), record: recordStore(conditionKey(alert)).read(null), now: now + 1000 }).status).toBe('duplicate');
     await reconcileResponses({ eventId: alert.eventId, spawn: fakeSpawn(), now: now + 1000 });
     const fallback = harness({
@@ -220,7 +247,7 @@ describe('send and runner', () => {
       'watch:job-c': { ok: true, status: { state: 'failed', result: { error: 'model is not supported' } } },
       'watch:job-k': { ok: true, status: { state: 'running' } },
     });
-    expect(await runResponse(file, { run: fallback, settleMs: 0 })).toMatchObject({
+    expect(await runResponse(file, { run: fallback, resolveOwner: registeredOwner, settleMs: 0 })).toMatchObject({
       status: 'dispatched', agent: 'claude', job: 'job-k', tried: [{ agent: 'codex', error: 'model is not supported' }],
     });
   });
@@ -238,7 +265,7 @@ describe('send and runner', () => {
       expect(recordStore(key).read(null).job).toBe(`request-${request.backgroundKey}`);
       return { error: { code: 'ETIMEDOUT' } };
     });
-    expect(await runResponse(recordPath(key), { run, env: { TOTAL_RECALL_BIN: 'total-recall' }, settleMs: 0 }))
+    expect(await runResponse(recordPath(key), { run, resolveOwner: registeredOwner, env: { TOTAL_RECALL_BIN: 'total-recall' }, settleMs: 0 }))
       .toMatchObject({ status: 'dispatched', state: 'unconfirmed' });
     expect(run).toHaveBeenCalledTimes(2);
   });
@@ -252,7 +279,7 @@ describe('send and runner', () => {
       route: { ok: true, selected: 'codex', candidates: [{ harness: 'claude' }] },
       dispatch: { ok: false, held: true, queued: true, job: 'queued-job' }, dispatchExit: 1,
     });
-    expect(await runResponse(recordPath(conditionKey(alert)), { run, settleMs: 0 }))
+    expect(await runResponse(recordPath(conditionKey(alert)), { run, resolveOwner: registeredOwner, settleMs: 0 }))
       .toMatchObject({ status: 'dispatched', job: 'queued-job', state: 'queued' });
     expect(run).toHaveBeenCalledTimes(2);
   });
@@ -313,7 +340,7 @@ describe('response reconciliation', () => {
     const observe = vi.fn().mockReturnValueOnce({ ...stalled, waiting: 0 })
       .mockReturnValueOnce({ ...stalled, waiting: 0 }).mockReturnValueOnce({ state: 'unknown' });
     const pending = await reconcileResponses({ now: at + 1, spawn, stop, observe });
-    expect(stop).toHaveBeenCalledWith('stalled-job');
+    expect(stop).toHaveBeenCalledWith('stalled-job', { node: undefined });
     expect(pending.results[0]).toMatchObject({ status: 'dispatched', recovery: 'stop-unconfirmed' });
     expect(spawn).toHaveBeenCalledTimes(1);
     const missing = await reconcileResponses({ now: at + 2, spawn, stop, observe: () => ({ state: 'missing' }) });
@@ -339,7 +366,7 @@ describe('response reconciliation', () => {
     const observe = vi.fn(() => ({ state: 'running' }));
     const second = await reconcileResponses({ now: now + 3000, limit: 1, observe });
     expect(second.results[0]).toMatchObject({ event_id: running.eventId, observed_state: 'running' });
-    expect(observe).toHaveBeenCalledWith('active-job');
+    expect(observe).toHaveBeenCalledWith('active-job', { node: undefined });
   });
 
   it('checks a started job to terminal proof and retries a turn-limit failure under the original event', async () => {
@@ -416,7 +443,7 @@ describe('response reconciliation', () => {
     const observe = vi.fn(() => ({ state: 'queued' }));
     const response = await reconcileResponses({ eventId: alert.eventId, observe, now: now + 1000, spawn });
     expect(response.results[0]).toMatchObject({ job, status: 'dispatched', state: 'queued' });
-    expect(observe).toHaveBeenCalledWith(job);
+    expect(observe).toHaveBeenCalledWith(job, { node: undefined });
     expect(spawn).toHaveBeenCalledTimes(1);
   });
 });

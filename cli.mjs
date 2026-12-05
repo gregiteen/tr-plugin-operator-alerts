@@ -1,16 +1,21 @@
+import fs from 'node:fs';
 import { sendNotification, loadConfig, readNotificationLedger, setNotificationChannel, notificationStatus, acknowledgeReceipt,
   listIncidents, getIncident, reviewIncident, pollTelegramReplies } from './notify-core.mjs';
 import { readResponderConfig, writeResponderConfig, readResponderLog, RESPONDER_SOURCE } from './responder.mjs';
 import { runPushCommand } from './push-cli.mjs';
+import { systemdFailureContext, verifyLocalOwner } from './source-context.mjs';
 
 const USAGE = `usage:
   total-recall alerts send --title T --message M [--channels os,email,sms,webhook,github,webpush] [--event-id ID]
+                                  [--context-json JSON]
+                                  [--systemd-failure --component ID --unit SERVICE]
                                   [--incident-url HTTPS_URL]
                                   [--decision-question QUESTION]
                                   [--severity info|high|critical] [--source S] [--failure] [--quiet-hours 22-7] [--config file] [--dry-run] [--no-respond] [--json]
   total-recall alerts responder [status|enable|disable|log [--limit N]]   agent started for each delivered alert
-  total-recall alerts responder set <JSON>      workspace, system_monitor_workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd, allow_verified_deploys
+  total-recall alerts responder set <JSON>      repair_node, system_monitor_workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd, allow_verified_deploys
   total-recall alerts responder-reconcile [--event-id ID] [--replay-pressure] [--dry-run] [--json]  verify outcomes or replay a recorded local load episode
+  total-recall alerts responder-owner --json   verify the local owner of an incident identity read from stdin
   total-recall alerts test [--channels ...]     dry-run every configured channel
   total-recall alerts config                    show the merged config (secret names only)
   total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
@@ -36,6 +41,7 @@ function flags(args) {
     else if (t === '--no-respond') a.noRespond = true;
     else if (t === '--respond') a.respond = true;
     else if (t === '--failure') a.failure = true;
+    else if (t === '--systemd-failure') a.systemdFailure = true;
     else if (t === '--replay-pressure') a.replayPressure = true;
     else if (t.startsWith('--')) a[t.slice(2)] = args[++i];
     else a._.push(t);
@@ -97,6 +103,15 @@ async function execute(argv = []) {
     if (!result.ok) process.exitCode = 1;
     return;
   }
+  if (sub === 'responder-owner') {
+    if (args.slice(1).some(arg => arg !== '--json')) throw new Error('Use responder-owner --json with incident identity on stdin');
+    const input = fs.readFileSync(0);
+    if (input.length > 8192) throw new Error('Invalid incident source identity');
+    const { ownerRequest } = await import('./responder-run.mjs');
+    const owner = verifyLocalOwner(ownerRequest(JSON.parse(input)));
+    console.log(JSON.stringify({ ok: true, owner }));
+    return;
+  }
   if (sub === 'responder-reconcile') {
     const options = args.slice(1);
     if (options.some((arg, i) => !['--event-id', '--replay-pressure', '--dry-run', '--json'].includes(arg) && options[i - 1] !== '--event-id')
@@ -143,14 +158,28 @@ async function execute(argv = []) {
     if (!test && (!a.title?.trim() || !a.message?.trim())) throw new Error('Alert title and message are required');
     const configured = Object.keys(config);
     const channels = (a.channels || (configured.length ? configured.join(',') : 'os')).split(',').map(s => s.trim()).filter(Boolean);
+    if (a.systemdFailure && (test || a['event-id'] !== undefined || a['context-json'] !== undefined)) {
+      throw new Error('Systemd alerts derive their event ID and context from the monitored service.');
+    }
+    const systemd = a.systemdFailure ? systemdFailureContext({ source: a.source, component: a.component, unit: a.unit }) : null;
+    let sourceContext = systemd?.sourceContext;
+    if (a['context-json'] !== undefined) {
+      if (typeof a['context-json'] !== 'string' || Buffer.byteLength(a['context-json']) > 8192) throw new Error('Invalid alert source context');
+      try { sourceContext = JSON.parse(a['context-json']); }
+      catch { throw new Error('Invalid alert source context JSON'); }
+      if (!sourceContext || typeof sourceContext !== 'object' || Array.isArray(sourceContext)) throw new Error('Alert source context must be an object');
+    }
     const results = await sendNotification({
       title: a.title || 'Notification test', message: a.message || 'Dry run of every configured channel.',
-      channels, eventId: a['event-id'], incidentUrl: a['incident-url'] ?? null, severity: a.severity, source: a.source,
-      decision: a['decision-question'] ?? null,
+      channels, eventId: systemd?.eventId ?? a['event-id'], incidentUrl: a['incident-url'] ?? null,
+      severity: a.severity || (systemd ? 'high' : undefined), source: a.source,
+      decision: a['decision-question'] ?? null, sourceContext,
       dry: test || a.dry, quietHours: a['quiet-hours'], config,
-      respond: !test && !a.noRespond && (a.respond === true || a.failure === true || a.source === 'automations'),
+      respond: !test && !a.noRespond && (systemd !== null || a.respond === true || a.failure === true || a.source === 'automations'),
     });
-    console.log(JSON.stringify(results, null, 2));
+    console.log(JSON.stringify(!test && a.dry && a.json
+      ? results.map(row => ({ ...row, source_context: results.sourceContext }))
+      : results, null, 2));
     // stderr keeps stdout the delivery rows that callers parse.
     const response = results.response;
     // The responder's own outcome alerts are never answered; saying so only reads like a delivery problem.

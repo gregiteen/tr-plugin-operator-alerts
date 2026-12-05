@@ -13,6 +13,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PluginStateStore, listPluginStates } from './ssss-store.mjs';
 import { pressureEvent, pressureEvidence } from './pressure-response.mjs';
+import { safeAlertText, scheduledFailure } from './source-context.mjs';
+export { scheduledFailure } from './source-context.mjs';
 
 /** Alerts the responder sends about its own work. They never start an agent. */
 export const RESPONDER_SOURCE = 'alert-responder';
@@ -20,6 +22,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   enabled: false,
   workspace: null,
   system_monitor_workspace: null,
+  repair_node: null,
   max_per_hour: 4,
   cooldown_hours: 6,
   skip_sources: [],
@@ -54,6 +57,9 @@ export function validateResponderConfig(value) {
   if (merged.system_monitor_workspace !== null && (typeof merged.system_monitor_workspace !== 'string' ||
       !path.isAbsolute(merged.system_monitor_workspace))) {
     throw new Error('system_monitor_workspace must be an absolute folder or null');
+  }
+  if (merged.repair_node !== null && (typeof merged.repair_node !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$/.test(merged.repair_node))) {
+    throw new Error('repair_node must name an enrolled Mesh node');
   }
   if (!Number.isInteger(merged.max_per_hour) || merged.max_per_hour < 1 || merged.max_per_hour > 60) throw new Error('max_per_hour must be an integer from 1 to 60');
   if (typeof merged.cooldown_hours !== 'number' || !(merged.cooldown_hours > 0) || merged.cooldown_hours > 168) throw new Error('cooldown_hours must be above 0 and at most 168');
@@ -109,18 +115,13 @@ export function gitRoot(cwd) {
   } catch { return null; }
 }
 
-export function scheduledFailure({ source, eventId, title }) {
-  if (source !== 'automations' || typeof title !== 'string' || typeof eventId !== 'string') return null;
-  const match = /^Scheduled task failed: ([a-z][a-z0-9-]{0,63}) ([^\r\n]{1,500})$/.exec(title);
-  if (!match || !eventId.startsWith('plugin-task-')) return null;
-  const [, id, command] = match;
-  const incidentKey = `-${id}-${command}-`.replace(/[^a-z0-9-]+/gi, '-');
-  return eventId.includes(incidentKey) ? { id, command } : null;
-}
-
-export function conditionKey({ source = '', title = '', eventId, operatorReply, cwd }) {
+export function conditionKey({ source = '', title = '', eventId, operatorReply, cwd, sourceContext }) {
   if (operatorReply) return crypto.createHash('sha256').update(JSON.stringify([source, eventId, operatorReply.updateId])).digest('hex');
   if (pressureEvent({ source, eventId })) return crypto.createHash('sha256').update(JSON.stringify([source, eventId])).digest('hex');
+  if (sourceContext?.operation) {
+    return crypto.createHash('sha256').update(JSON.stringify([source, sourceContext.recordedNode,
+      sourceContext.node, sourceContext.component, sourceContext.operation, sourceContext.origin?.verified === true])).digest('hex');
+  }
   const normal = String(title).toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
   const root = gitRoot(cwd);
   return crypto.createHash('sha256').update(JSON.stringify(root ? [String(source), normal, root] : [String(source), normal])).digest('hex');
@@ -160,15 +161,16 @@ export function decide({ alert, config, record = null, rows = [], now = Date.now
 
 /** The agent's task. Alert fields are tool output, so they are quoted as data. */
 export function buildTask(alert, { owner, allowVerifiedDeploys = false } = {}) {
-  const bound = (value, limit) => String(value ?? '').slice(0, limit);
+  const bound = safeAlertText;
   const data = JSON.stringify({
     title: bound(alert.title, 300), message: bound(alert.message, 4000), severity: bound(alert.severity || 'info', 20),
     source: bound(alert.source, 64) || null, event_id: bound(alert.eventId, 240) || null, sent_at: alert.at,
+    incident_id: alert.incidentId || null, incident_url: alert.sourceUrl || null, source_context: alert.sourceContext || null,
+    owner_resolution: owner?.verified ? { project: owner.name, project_id: owner.projectId, node: owner.node || 'local' } : null,
   }, null, 2);
   return [
     alert.operatorReply ? 'Follow up on an authenticated operator reply for this incident.' : 'Investigate a delivered Total Recall operator alert and verify a repair at its owner.',
-    owner?.verified ? 'Metaharness dispatched you from the verified owner project. Confirm that repository and the incident receipt before taking any action.' :
-      'The configured workspace is a fallback for diagnosis. Establish and report the correct owner. Leave code, configuration, and deployed state untouched from this fallback.',
+    'Confirm the registered owner and the original incident receipt. Before repair, acknowledge Total Recall preflight in the actual checkout for this incident with read,edit,test, read the complete ready capsule and include your scoped receipt in the result.',
     'Find the root cause using the owning CLI, logs, source and safe reproduction. Recheck whether the condition still exists. Make only the smallest reversible repair in the verified owner and run its required gates against the exact revision to be released.',
     allowVerifiedDeploys && owner?.verified
       ? 'The operator granted standing authority to deploy verified repairs for the resolved owner. Use only that owner\'s existing integration and release procedure, including gated push or publication only if required by it. Require a passing gate receipt for the exact release revision, the existing approved target, a healthy staged replacement and a verified rollback path. Use the existing zero-downtime cutover, verify the serving revision and incident recovery, and report the receipts. Stop if an owner, revision, target, gate, credential, required approval or runtime check is missing. Leave release to the owner when the harness or its gates prevent a supported release from this branch.'
@@ -212,6 +214,7 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
     const record = recordStore(key);
     const prior = record.read(null);
     if (alert.operatorReply && prior) {
+      if (prior.status === 'blocked') return { ...base, status: 'blocked', terminal: true };
       if (['dispatched', 'resolved'].includes(prior.status)) return { ...base, status: 'dispatched' };
       if (prior.status === 'dispatching') {
         return now - Date.parse(prior.at) > 15 * 60_000 ? { ...base, status: 'failed', terminal: true } : { ...base, status: 'dispatching' };
@@ -238,7 +241,7 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
         }
       }
       const candidate = {
-        ...row, incident: { ...alert, at: alert.at || at }, cwd: alert.cwd || null, workspace: config.workspace,
+        ...row, incident: { ...alert, at: alert.at || at }, cwd: alert.cwd || null, repair_node: config.repair_node,
         ...(pressure ? { pressure, workspace: config.system_monitor_workspace } : {}),
         allow_verified_deploys: config.allow_verified_deploys,
         max_turns: alert.operatorReply ? Math.min(config.max_turns, 8) : config.max_turns,

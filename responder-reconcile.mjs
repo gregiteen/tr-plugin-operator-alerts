@@ -3,6 +3,7 @@ import { decide, DISPATCH_LEASE_MS, listResponses, MAX_RESPONSE_ATTEMPTS, newAtt
   RETRY_DELAY_MS, saveResponse, startRunner } from './responder.mjs';
 import { observeResponseJob, stopResponseJob } from './responder-run.mjs';
 import { pressureEvent, pressureWorkspace, replayPressureEvidence } from './pressure-response.mjs';
+import { safeAlertText } from './source-context.mjs';
 
 const HOUR_MS = 60 * 60 * 1000;
 const LEGACY_REPLAY_MS = 24 * HOUR_MS;
@@ -38,9 +39,9 @@ function retry(record, at, error, state) {
 
 function terminal(record, observation, at) {
   const result = observation.structured;
-  const summary = typeof result?.summary === 'string' ? result.summary.trim().slice(0, 500) : '';
+  const summary = typeof result?.summary === 'string' ? safeAlertText(result.summary.trim(), 500) : '';
   const evidence = Array.isArray(result?.evidence)
-    ? result.evidence.filter(item => typeof item === 'string' && item.trim()).slice(0, 8).map(item => item.trim().slice(0, 500))
+    ? result.evidence.filter(item => typeof item === 'string' && item.trim()).slice(0, 8).map(item => safeAlertText(item.trim(), 500))
     : [];
   if (observation.ok === true && summary && result?.resolution === 'resolved' && evidence.length) {
     return { ...record, status: 'resolved', state: observation.state, finished_at: at, resolution: { summary, evidence } };
@@ -93,15 +94,16 @@ export async function reconcileResponses({ eventId, dry = false, now = Date.now(
     if (current.status === 'dispatching' && now - Date.parse(current.at) < DISPATCH_LEASE_MS) return report('dispatching');
 
     if (current.status === 'dispatching' || current.status === 'dispatched') {
-      let observation = current.job ? await observe(current.job) : { state: 'missing' };
+      const placement = { node: current.execution_node };
+      let observation = current.job ? await observe(current.job, placement) : { state: 'missing' };
       if (config.enabled && !observation.terminal && unattended(observation, now)) {
         if (dry) return report(current.status, { observed_state: observation.state, recovery: 'would-stop-stalled-job' });
-        observation = await observe(current.job);
+        observation = await observe(current.job, placement);
         if (!observation.terminal && unattended(observation, now)) {
           current = { ...current, stop_requested_at: current.stop_requested_at || at };
           await file.writeInProcess(current);
-          await stop(current.job);
-          observation = await observe(current.job);
+          await stop(current.job, placement);
+          observation = await observe(current.job, placement);
           // A missing or unreadable receipt after a stop request is uncertain. Wait for terminal evidence.
           if (!observation.terminal) return checked(current.status, { observed_state: observation.state, recovery: 'stop-unconfirmed' });
         }
@@ -152,7 +154,7 @@ export async function reconcileResponses({ eventId, dry = false, now = Date.now(
         if (job) held.set(job, agent);
       }
       const observed = [];
-      for (const [job, agent] of held) observed.push({ job, agent, outcome: await observe(job) });
+      for (const [job, agent] of held) observed.push({ job, agent, outcome: await observe(job, { node: current.execution_node }) });
       const active = observed.find(({ outcome }) => !outcome.terminal && !['unknown', 'missing'].includes(outcome.state));
       const unknown = observed.find(({ outcome }) => outcome.state === 'unknown');
       const selected = active || (!unknown && observed.findLast(({ outcome }) => outcome.terminal));
@@ -176,7 +178,7 @@ export async function reconcileResponses({ eventId, dry = false, now = Date.now(
       const next = { ...current, status: 'blocked', finished_at: at };
       return append(dry ? responseReceipt(next) : await saveResponse(file, next));
     }
-    const next = newAttempt({ ...current, incident: alert, attempts, workspace: config.workspace,
+    const next = newAttempt({ ...current, incident: alert, attempts, repair_node: config.repair_node,
       max_turns: config.max_turns, max_budget_usd: config.max_budget_usd,
       allow_verified_deploys: config.allow_verified_deploys,
       ...(current.pressure ? { workspace: config.system_monitor_workspace, allow_verified_deploys: false } : {}) }, at);

@@ -2,7 +2,7 @@
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "operator-alerts",
   "name": "Operator Alerts",
-  "version": "1.1.13",
+  "version": "1.1.14",
   "description": "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours.",
   "author": "Total Recall",
   "license": "MIT",
@@ -31,6 +31,18 @@
         "description": "Send an alert (--dry-run to resolve config without sending)",
         "effect": "send",
         "args": [
+          {
+            "name": "contextJson",
+            "flag": "--context-json",
+            "label": "Structured source context",
+            "type": "string"
+          },
+          {
+            "name": "systemdFailure",
+            "flag": "--systemd-failure",
+            "label": "Read failure context from the systemd handler",
+            "type": "boolean"
+          },
           {
             "name": "failure",
             "flag": "--failure",
@@ -86,6 +98,13 @@
           { "name": "replayPressure", "flag": "--replay-pressure", "type": "boolean", "label": "Replay a locally verified load incident without redelivery" },
           { "name": "dryRun", "flag": "--dry-run", "type": "boolean", "label": "Read current outcomes without changing response state" }
         ]
+      },
+      {
+        "name": "responder-owner",
+        "description": "Verify a registered local repair owner from incident identity on stdin",
+        "effect": "read",
+        "output": "json",
+        "sensitive_output": true
       },
       {
         "name": "status",

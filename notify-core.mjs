@@ -14,6 +14,7 @@ import crypto from 'node:crypto';
 import { readAuthSecret } from './auth-client.mjs';
 import { PluginStateStore, listPluginStates, globalPluginsDir } from './ssss-store.mjs';
 import { pressureEvent } from './pressure-response.mjs';
+import { attachScheduledOrigin, captureSourceContext, safeAlertText, scrubAlertUrl } from './source-context.mjs';
 
 const run = promisify(execFile);
 const HOME_DIR = process.env.TR_NOTIFY_HOME || path.join(os.homedir(), '.total-recall', 'notifications');
@@ -47,9 +48,15 @@ export function responseIncident(source, eventId) {
   if (!eventId) return null;
   const value = incidentStore(incidentIdentity(source, eventId)).read(null);
   if (!value || value.reviewedAt) return null;
-  return { title: value.title, message: value.message, source, eventId, severity: value.severity, at: value.createdAt };
+  return retainedIncident(value, { source, eventId });
 }
 
+function retainedIncident(value, fallback = {}) {
+  return { title: safeAlertText(value.title, 200), message: safeAlertText(value.message, 2400),
+    source: value.source || fallback.source, eventId: value.eventId || fallback.eventId,
+    severity: value.severity, at: value.createdAt, incidentId: value.id,
+    sourceContext: value.sourceContext, sourceUrl: retainedSourceUrl(value.sourceUrl) };
+}
 function producerUrl(value) {
   if (value == null || value === '') return null;
   if (typeof value !== 'string' || value.length > 4096 || !/^https:\/\/[^/\\?#\s]/i.test(value)) {
@@ -60,7 +67,12 @@ function producerUrl(value) {
   if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) {
     throw new Error('Incident URL must be an absolute HTTPS URL without credentials');
   }
-  return url.href;
+  return scrubAlertUrl(url).href;
+}
+
+function retainedSourceUrl(value) {
+  try { return producerUrl(value); }
+  catch { return null; }
 }
 
 function macIncidentUrl(id) {
@@ -104,15 +116,15 @@ async function persistIncident(candidate) {
 
 function safeIncidentSummary(value) {
   const createdAt = new Date(value.createdAt).toISOString();
-  let sourceUrl = null;
-  try { sourceUrl = producerUrl(value.sourceUrl); } catch { /* A corrupt or legacy link is not browser-safe. */ }
+  const sourceUrl = retainedSourceUrl(value.sourceUrl);
   return {
     id: value.id,
-    title: typeof value.title === 'string' ? value.title : 'Operator alert',
+    title: safeAlertText(value.title, 200) || 'Operator alert',
     source: ownerId(value.source) || null,
     severity: ['info', 'high', 'critical'].includes(value.severity) ? value.severity : 'info',
     createdAt,
     reviewedAt: value.reviewedAt && Number.isFinite(Date.parse(value.reviewedAt)) ? new Date(value.reviewedAt).toISOString() : null,
+    ...(value.sourceContext ? { sourceKind: value.sourceContext.kind, ownerState: value.sourceContext.owner?.state } : {}),
     ...(sourceUrl ? { sourceUrl } : {}),
   };
 }
@@ -274,14 +286,17 @@ export async function pollTelegramReplies({ config = loadConfig(), now = Date.no
       const original = reply.reply_to_message;
       const incident = state.messages[original?.message_id];
       if (!incident || String(original.from?.id) !== incident.botId || original.from?.is_bot !== true) continue;
-      state.pending[id] = { ...incident, operatorReply: { updateId: id, text: reply.text.trim().slice(0, 4000) } };
+      state.pending[id] = { ...incident, operatorReply: { updateId: id, text: safeAlertText(reply.text.trim(), 4000) } };
       accepted++;
     }
     return accepted;
   });
   const pending = Object.entries(decisionStore(chat).read(emptyDecisions()).pending).find(([, item]) => !item.retryAt || item.retryAt <= now);
   if (!pending) return { ok: true, status: 'idle', received };
-  const [id, incident] = pending;
+  const [id, reply] = pending;
+  const original = incidentIdPattern.test(reply.incidentId || '')
+    ? incidentStore(reply.incidentId).read(null) : null;
+  const incident = original ? { ...retainedIncident(original, reply), operatorReply: reply.operatorReply } : reply;
   respond ??= (await import('./responder.mjs')).respondToAlert;
   const handoff = await respond(incident);
   if (handoff.status === 'dispatched' || handoff.terminal) {
@@ -292,6 +307,40 @@ export async function pollTelegramReplies({ config = loadConfig(), now = Date.no
     if (state.pending[id]) state.pending[id].retryAt = handoff.retryAt || now + 60_000;
   });
   return { ok: true, status: 'queued', received, reason: handoff.status };
+}
+
+const CHANNEL_BODY_LIMITS = { os: 1000, sms: 1400, slack: 3000, discord: 3900, telegram: 3800, webpush: 2400 };
+const escapeEntities = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+function formatDeliveryMessage({ title, message, context, sourceUrl, incidentId, channel, config }) {
+  const { operation, component, source, scheduled, evidenceSummary, result, exitStatus } = context;
+  const sourceName = component || scheduled?.component || source;
+  const op = operation || scheduled?.operation || context.declaredEvent;
+  const summary = evidenceSummary || (result === 'exit-code' && exitStatus ? `Exit status ${exitStatus}.`
+    : [result, exitStatus ? `exit status ${exitStatus}` : null].filter(Boolean).join(', '));
+  const reference = sourceUrl || (context.receipt && incidentId ? incidentId : null);
+  const escape = value => {
+    if (channel === 'slack' || (channel === 'telegram' && config.parse_mode?.toLowerCase() === 'html')) return escapeEntities(value);
+    if (channel === 'telegram' && config.parse_mode === 'MarkdownV2') return value.replace(/[_*\[\]()~`>#+\-=|{}.!\\]/g, '\\$&');
+    if (channel === 'telegram' && config.parse_mode === 'Markdown') return value.replace(/[_*`\[]/g, '\\$&');
+    return value;
+  };
+  const original = `${title}\n${message}`.toLowerCase();
+  const missing = value => value && !original.includes(value.toLowerCase());
+  const details = [
+    missing(sourceName) && (sourceName !== source || !['slack', 'discord', 'telegram'].includes(channel)) && `From ${sourceName}`,
+    missing(op) && `Operation ${op}`,
+    missing(summary) && summary,
+    missing(reference) && `Incident ${reference}`,
+  ].filter(Boolean);
+  const limit = CHANNEL_BODY_LIMITS[channel] || 4000;
+  let output = message;
+  for (const detail of details) {
+    const line = '\n\n' + escape(detail);
+    // Keep caller markup and links intact. Add whole lines when the channel has room.
+    if (Buffer.byteLength(output + line) <= (channel === 'sms' ? limit - Buffer.byteLength(title) : limit)) output += line;
+  }
+  return output;
 }
 
 function terminalNotifierCandidates() {
@@ -393,7 +442,7 @@ const ADAPTERS = {
 
   // Telegram Bot API. Recipients and credentials come from config exactly like the other
   // adapters (key_secret TELEGRAM_BOT_TOKEN, to secret:TELEGRAM_ALLOWED_USERS); nothing is hardcoded.
-  async telegram({ title, message, eventId, severity, source, decision }, cfg, ctx) {
+  async telegram({ title, message, eventId, severity, source, decision, incidentId }, cfg, ctx) {
     const chat = String(await need(cfg, 'to', ctx.cwd, 'telegram'));
     if (decision && !privateTelegramId(chat)) throw new Error('Telegram decisions require a private operator chat');
     if (ctx.dry) return { dry: true, to: chat };
@@ -410,8 +459,8 @@ const ADAPTERS = {
       const botId = String(r.result.from?.id);
       if (!privateTelegramId(botId) || String(r.result.chat?.id) !== chat) throw new Error('Telegram decision delivery could not be correlated');
       updateDecisions(chat, state => {
-        state.messages[r.result.message_id] = { title, message: message.slice(0, 4500), source, eventId, cwd: ctx.cwd,
-          severity, botId, workspace: ctx.cwd, expiresAt: Date.now() + DECISION_TTL_MS };
+        state.messages[r.result.message_id] = { incidentId, source, eventId, severity, botId,
+          expiresAt: Date.now() + DECISION_TTL_MS };
       });
     }
     return { accepted: true, provider_id: r.result.message_id };
@@ -477,18 +526,38 @@ function logMarkdown(title, message, results, severity, source) {
 
 export async function sendNotification(opts) {
   const {
-    title, message, channels = null, eventId = null, incidentUrl: suppliedIncidentUrl = null, severity = 'info', source = '',
-    dry = false, quietHours = null, cwd = process.cwd(), config = null, respond = true, decision = null,
+    channels = null, eventId: rawEventId, incidentUrl: suppliedIncidentUrl = null, severity = 'info', source: rawSource = '',
+    dry = false, quietHours = null, cwd = process.cwd(), config = null, respond = true, sourceContext: provided,
   } = opts;
-  if (decision !== null && (typeof decision !== 'string' || !decision.trim() || decision.length > 500 || !eventId || !source)) {
+  const source = ownerId(safeAlertText(rawSource, 120)) || '';
+  const eventId = typeof rawEventId === 'string' && rawEventId
+    ? /^[\w.:-]{1,256}$/.test(rawEventId) && safeAlertText(rawEventId, 256) === rawEventId
+      ? rawEventId : 'event-' + crypto.createHash('sha256').update(rawEventId).digest('hex')
+    : null;
+  if (opts.decision != null && (typeof opts.decision !== 'string' || !opts.decision.trim() || opts.decision.length > 500 || !eventId || !source)) {
     throw new Error('A decision alert requires a question of at most 500 characters, a stable event ID and an owner source');
   }
-  const scheduled = source === 'automations'
-    ? (await import('./responder.mjs')).scheduledFailure({ source, eventId, title })
-    : null;
-  const owner = ownerId(scheduled?.id || source);
+  const title = safeAlertText(opts.title, 200);
+  const message = safeAlertText(opts.message, 2000);
+  const decision = opts.decision == null ? null : safeAlertText(opts.decision, 500);
+  const input = { source: source || safeAlertText(rawSource, 120), eventId, title };
+  let context;
+  try { context = captureSourceContext(input, provided); }
+  catch { context = { ...captureSourceContext(input, provided, { plugins: [], projects: [] }), registryUnavailable: true }; }
+  if (source === 'automations') context = await attachScheduledOrigin(context, eventId);
+  const owner = ownerId(context.scheduled?.component || source);
+  const sourceUrl = producerUrl(suppliedIncidentUrl);
+  const fullMessage = decision ? `${message}\n\nDecision needed: ${decision}` : message;
+  let incident = null;
+  const incidentId = incidentIdentity(source, eventId);
+  if (!dry) {
+    incident = await persistIncident({
+      id: incidentId, title, message: fullMessage, source: ownerId(source) || '', severity, eventId,
+      createdAt: new Date().toISOString(), reviewedAt: null, sourceUrl, sourceContext: context,
+    });
+  }
   if (isUsageSignal(source, eventId, title) && !decision) {
-    const row = { channel: 'internal', event_id: eventId, source, at: new Date().toISOString(),
+    const row = { channel: 'internal', event_id: eventId, ...(!dry ? { incident_id: incidentId } : {}), source, at: new Date().toISOString(),
       status: 'suppressed', reason: 'no-operator-decision' };
     if (!dry) {
       const recorded = eventId && readNotificationLedger().some(entry =>
@@ -501,27 +570,18 @@ export async function sendNotification(opts) {
   const configured = Object.keys(cfg);
   const resolvedChannels = channels === null ? (configured.length ? configured : ['os']) : channels;
   if (!Array.isArray(resolvedChannels) || !resolvedChannels.length) throw new Error('Select at least one notification channel');
-  const sourceUrl = producerUrl(suppliedIncidentUrl);
-  const fullMessage = decision ? `${message}\n\nDecision needed: ${decision}` : message;
   const priorRows = dry ? [] : readNotificationLedger();
   if (!dry) history.read([]); // Resolve persistence before any external submission.
-  let incident = null;
-  let incidentId = null;
-  if (!dry) {
-    incidentId = incidentIdentity(source, eventId);
-    incident = await persistIncident({
-      id: incidentId, title, message: fullMessage, source: ownerId(source) || '', severity,
-      createdAt: new Date().toISOString(), reviewedAt: null, sourceUrl,
-    });
-  }
-  const dispatchTitle = incident?.title || title;
-  const dispatchMessage = incident?.message || fullMessage;
+  const dispatchTitle = safeAlertText(incident?.title || title, 200);
+  const dispatchMessage = safeAlertText(incident?.message || fullMessage, 2500);
   const dispatchSeverity = incident?.severity || severity;
+  const dispatchContext = incident?.sourceContext || context;
+  const dispatchUrl = incident ? retainedSourceUrl(incident.sourceUrl) : sourceUrl;
   const critical = dispatchSeverity === 'critical' || dispatchSeverity === 'high';
   const quiet = !critical && inQuietHours(quietHours);
   const results = [];
   for (const channel of new Set(resolvedChannels)) {
-    const base = { channel, event_id: eventId, ...(incidentId ? { incident_id: incidentId } : {}), source, at: new Date().toISOString() };
+    const base = { channel, event_id: eventId, ...(!dry ? { incident_id: incidentId } : {}), source, at: new Date().toISOString() };
     if (!Object.hasOwn(ADAPTERS, channel)) { results.push({ ...base, status: 'failed', error: 'Notification channel is unavailable' }); continue; }
     if (quiet && channel !== 'os') { results.push({ ...base, status: 'suppressed', reason: 'quiet-hours' }); continue; }
     if (eventId && priorRows.some(row => row.channel === channel && row.status === 'accepted' &&
@@ -535,11 +595,14 @@ export async function sendNotification(opts) {
     const ctx = { dry, cwd, source, attempted: false };
     let row;
     try {
-      const r = await ADAPTERS[channel]({ title: dispatchTitle, message: dispatchMessage,
-        eventId, severity: dispatchSeverity, source, decision, incidentId }, cfg[channel] || {}, ctx);
+      const channelConfig = cfg[channel] || {};
+      const operatorMessage = formatDeliveryMessage({ title: dispatchTitle, message: dispatchMessage, context: dispatchContext,
+        sourceUrl: dispatchUrl, incidentId, channel, config: channelConfig });
+      const r = await ADAPTERS[channel]({ title: channel === 'slack' ? dispatchTitle.slice(0, 150) : dispatchTitle,
+        message: operatorMessage, eventId, severity: dispatchSeverity, source, decision, incidentId }, channelConfig, ctx);
       row = { ...base, status: dry ? 'dry-run' : 'accepted', ...r };
     } catch (e) {
-      row = { ...base, status: 'failed', error: String(e.message || e) };
+      row = { ...base, status: 'failed', error: safeAlertText(e.message || e, 500) };
       if (ctx.attempted) row.outcome = 'unknown';
     }
     results.push(row);
@@ -564,9 +627,12 @@ export async function sendNotification(opts) {
   // The responder verifies and deduplicates the episode independently of delivery.
   if (respond && !decision && (pressureEvent({ source, eventId }) || results.some(row => row.status !== 'duplicate'))) {
     const { respondToAlert } = await import('./responder.mjs');
-    const response = await respondToAlert({ title: dispatchTitle, message: dispatchMessage, eventId, severity: dispatchSeverity, source, cwd }, { dry });
+    const response = await respondToAlert({ title: dispatchTitle, message: dispatchMessage, eventId, severity: dispatchSeverity,
+      source, ...(dry ? {} : { incidentId }), sourceContext: dispatchContext, sourceUrl: dispatchUrl,
+      at: incident?.createdAt }, { dry });
     Object.defineProperty(results, 'response', { value: response, enumerable: false });
   }
+  if (dry) Object.defineProperty(results, 'sourceContext', { value: context, enumerable: false });
   return results;
 }
 

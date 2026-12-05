@@ -92,11 +92,19 @@ total-recall alerts responder               # settings and the last five decisio
 total-recall alerts responder log --limit 20
 total-recall alerts responder-reconcile --event-id ID --dry-run --json
 total-recall alerts responder-reconcile --event-id ID --json
-total-recall alerts responder set '{"workspace":"/path/to/workspace","max_per_hour":4,"cooldown_hours":6}'
+total-recall alerts responder set '{"repair_node":"enrolled-node","max_per_hour":4,"cooldown_hours":6}'
 total-recall alerts send --title T --message M --no-respond   # deliver only
 ```
 
 - A condition keeps one tracked response job. The cooldown applies after a verified resolution or an explicit block.
 - The Automations task checks terminal job receipts and recovers failed starts and expired dispatch leases. Capacity holds and active jobs keep their existing job IDs. Retries count toward the hourly admission limit. After three attempts, the responder records a block and sends one escalation.
-- Metaharness failures enter the queue. Capacity protection signals, configured `skip_sources`, and the responder's own alerts stay outside the response loop.
+- The responder uses the registered project or linked plugin checkout on the local node or an enrolled repair node. An unresolved identity records a block before workspace grant. Capacity protection signals, configured `skip_sources`, and the responder's own alerts stay outside the response loop.
 - Exact-event recovery uses retained incident evidence and preserves the original event ID. `--dry-run` reads the current outcome without starting a job or changing response state.
+
+Producers supply a registered project or plugin ID as `--source` and keep `--event-id` stable as delivery is retried. Additional context can be provided through the native `sourceContext` option or `--context-json`. The accepted fields are `kind`, `component`, `node`, `operation`, `invocationId`, `release`, `result`, `exitCode`, `exitStatus`, `evidenceSummary`, `evidence`, and a `receipt` with `kind`, `id` and optional `operation`. Supply allowlisted diagnostics or an exact receipt reference. Keep raw logs, mailbox content and credentials in their owning service. The shared layer retains bounded evidence for the responder. Operator channels receive the source, useful short failure facts and a safe incident link or reference when available. Authenticated Telegram replies reopen the original incident context.
+
+Legacy sends retain the recorded node, time, source and event identity. A matching installed registration supplies the plugin version or project identity. Scheduler event IDs can identify a unique declared task and first failure slot. A legacy alert without a run ID or receipt can only be verified to that level.
+
+Repair attribution requires a verified origin and a unique registered owner checkout. For a systemd OnFailure producer, declare `TR_ALERT_SOURCE` in its handler unit. Operator Alerts checks the handler's active control group, invocation and OnFailure association in the system manager. A direct local producer can prove its origin through the observed registered checkout. Scheduled alerts can use a matching typed scheduler failure record. An asserted source label or producer-supplied context marker alone grants no repair access.
+
+Call `alerts send --systemd-failure --source PROJECT --component COMPONENT --unit UNIT --title TITLE --message MESSAGE` from an OnFailure unit. The command derives the stable event and journal reference from the failed service invocation. The handler's own invocation identifies the caller and can differ across retries.

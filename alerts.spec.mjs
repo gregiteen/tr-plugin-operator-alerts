@@ -46,6 +46,20 @@ const config = {
 async function core() { return import('./notify-core.mjs'); }
 
 describe('operator-alerts core', () => {
+  it('derives systemd evidence and a stable event from the failed service invocation', async () => {
+    const { systemdFailureContext } = await import('./source-context.mjs');
+    const invocationId = 'c422f20bc8df4ea9b5d4da211b68a822';
+    const operation = 'jsn-mail-poll.service';
+    const env = { MONITOR_UNIT: operation, MONITOR_INVOCATION_ID: invocationId,
+      MONITOR_SERVICE_RESULT: 'exit-code', MONITOR_EXIT_CODE: 'exited', MONITOR_EXIT_STATUS: '1' };
+    const args = { source: 'portfolio-site', component: 'job-search-navigator', unit: operation };
+    const failure = systemdFailureContext(args, { env, node: 'mail' });
+    expect(failure.eventId).toBe(`systemd:mail:${operation}:${invocationId}`);
+    expect(failure.sourceContext).toMatchObject({ node: 'mail', operation, exitStatus: '1',
+      receipt: { kind: 'systemd-journal', id: invocationId, operation } });
+    expect(systemdFailureContext(args, { env: { ...env, INVOCATION_ID: 'new-handler' }, node: 'mail' })).toEqual(failure);
+    expect(() => systemdFailureContext({ ...args, unit: 'other.service' }, { env, node: 'mail' })).toThrow(/could not be identified/);
+  });
   it('offers a pressure episode to the responder if the alert was already delivered', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 200 }));
     const { readAuthSecret } = await import('./auth-client.mjs');
@@ -104,6 +118,7 @@ describe('operator-alerts core', () => {
     })));
     const { sendNotification, pollTelegramReplies } = await core();
     const results = await sendNotification({ title: 'Ecosystem Spend/Velocity Alert (1)', message: 'Job held', source: 'ai-models',
+      sourceContext: { kind: 'health', operation: 'credit-monitor', evidence: 'token=private-secret' },
       eventId: 'review-fixture', decision: 'May the held work continue?', config });
     expect(results[0]).toMatchObject({ status: 'accepted', provider_id: 123 });
     expect(results.response).toBeUndefined();
@@ -111,9 +126,36 @@ describe('operator-alerts core', () => {
     const respond = vi.fn(async () => handoff);
     expect(await pollTelegramReplies({ config, respond })).toMatchObject({ ...outcome, received: 1 });
     expect(respond).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'review-fixture', source: 'ai-models',
+      incidentId: results[0].incident_id, sourceContext: expect.objectContaining({ kind: 'health', operation: 'credit-monitor',
+        evidence: 'token=[redacted]' }),
       operatorReply: { updateId: 4, text: 'Retry only the current work.' } }));
     expect(await pollTelegramReplies({ config, respond })).toMatchObject({ status: 'idle', received: 0 });
     expect(respond).toHaveBeenCalledTimes(1);
+  });
+
+  it('enriches the actual Telegram adapter while preserving markup and keeping private evidence off the channel', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true, result: { message_id: 18 } })));
+    const { sendNotification, responseIncident } = await core();
+    const source = 'portfolio-site';
+    const eventId = 'mail-fixture';
+    const originalLink = 'https://mail.example.test/jobs#/app/example';
+    const result = await sendNotification({ title: 'Jobs mail check failed', source, eventId,
+      message: `<a href="${originalLink}">Open Jobs</a>`, incidentUrl: 'https://status.example.test/incident/18?token=hidden',
+      sourceContext: { kind: 'service', component: 'job-search-navigator', operation: 'jsn-mail-poll.service',
+        evidence: 'Private details password=private-only', evidenceSummary: 'Could not check & classify mail. token=never-emit',
+        receipt: { kind: 'systemd-journal', id: 'invocation-18' } },
+      config: { telegram: { key_secret: 'NOTIFY_TEST_KEY', to: '12345', parse_mode: 'HTML' } }, respond: false });
+    const body = JSON.parse(fetcher.mock.calls[0][1].body);
+    expect(body.parse_mode).toBe('HTML');
+    expect(body.text).toContain(`<a href="${originalLink}">Open Jobs</a>`);
+    expect(body.text).toContain('From job-search-navigator');
+    expect(body.text).toContain('Operation jsn-mail-poll.service');
+    expect(body.text).toContain('Could not check &amp; classify mail.');
+    expect(body.text).toContain('https://status.example.test/incident/18');
+    expect(body.text).not.toMatch(/private-only|Private details|never-emit|token=hidden/);
+    expect(responseIncident(source, eventId)).toMatchObject({ incidentId: result[0].incident_id,
+      sourceContext: { evidence: 'Private details password=[redacted]' } });
   });
 
   it('exits nonzero when the Telegram poller reports terminal failure', async () => {
@@ -253,10 +295,10 @@ describe('operator-alerts manifest', () => {
     expect(m.id).toBe('operator-alerts');
     expect(typeof cli.run).toBe('function');
     expect(m.cli.subcommands.map((s) => s.name)).toEqual([
-      'send', 'test', 'config', 'log', 'responder', 'responder-reconcile', 'status', 'acknowledge', 'incidents', 'incident', 'review-incident',
+      'send', 'test', 'config', 'log', 'responder', 'responder-reconcile', 'responder-owner', 'status', 'acknowledge', 'incidents', 'incident', 'review-incident',
       'push-key', 'push-subscribe', 'push-unsubscribe', 'telegram-replies',
     ]);
-    expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log']);
+    expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log', 'responder-owner']);
     expect(m.cli.subcommands.find((s) => s.name === 'status')).toMatchObject({ effect: 'read', output: 'json' });
     expect(m.cli.subcommands.find((s) => s.name === 'acknowledge')).toMatchObject({ effect: 'write', output: 'json' });
     expect(m.ui.home).toBe('home');

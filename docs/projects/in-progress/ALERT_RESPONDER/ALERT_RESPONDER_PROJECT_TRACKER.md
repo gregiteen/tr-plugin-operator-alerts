@@ -94,3 +94,14 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 ## Droplet automatic repair Action Log
 
 - 2026-12-05T04:36Z | Codex | Started the droplet workspace repair. Verified the live suppressed event and the exhausted fallback receipt. Existing owner changes remain in their own worktrees.
+
+## AR-10 source context Action Log
+
+- [x] Audit installed source, responder and native launch evidence across both nodes.
+- [ ] Verify source context and reject unowned repair before Metaharness dispatch.
+- [ ] Verify the shared runtime on actual producer paths, including Jobs, and record exact live receipts.
+- 2026-12-05T00:08Z | Codex | Acknowledged the expanded owner scope with `read,edit,test`, receipt `792c5886c5a9ef9b.json` from the Operator Alerts checkout. Queried Project Manager and checked its previous held job. | `mx9f7mbd-aa27a7d0` is cancelled. Baseline cloud package and fallback failure recorded in AR-10. |
+
+- 2026-12-05T00:17Z | Codex | Added coordinator acceptance findings for delivery, authenticated decision replies and producer-to-owner trust. | The shared formatter and origin verification are tracked in AR-10. |
+- 2026-12-05T14:45Z | Codex | Reacknowledged the shared source scope in the owner checkout and in the integration worktree. | Receipts `792c5886c5a9ef9b.json` and `b0e2e5f70a59ce0c.json`. The cloud now serves 1.1.13 at `a440b8b`. Preserve its verified read-only System Monitor response while integrating mail and shared context. |
+- 2026-12-05T14:48Z | Codex | Integrated the shared systemd intake, verified source bindings, enriched operator delivery and resumed authenticated Telegram replies against the current upstream. | Both owner checks passed on the Mac mini in gate `a9adc5fa-1e62-424b-a2b1-d613f6fb5e22` against the integrated working tree. Git owner validation was tightened after that run and needs the final clean-source receipt. |

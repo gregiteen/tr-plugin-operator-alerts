@@ -57,3 +57,11 @@ Expose the notification module in the manifest, run configured gates and verify 
 ## Droplet pressure response
 
 Validate pressure evidence and owner binding, test repeat and fresh episodes, run the exact Mac mini release gates, deploy the pinned sources and verify the production receipt.
+
+## AR-10 — Source context and verified repair ownership
+
+1. Verify producer declarations, runtime versions, project and Mesh identity and the existing dispatch contract.
+2. Extend the shared incident ingress and retain bounded structured evidence through deliveries, reconciliation and retries. Resolve the actual owner before acquiring a Metaharness job. Preserve safe operator display and the native gate.
+3. Check local and peer ownership, scheduled and health producers, minimal legacy and non-repair callers, and Jobs OnFailure identity. Run focused and configured Mac mini gates. Verify the serving plugin and the real cloud timer and critical repair receipt.
+
+Exercise the real adapter serialization with redacted enriched content and a preserved deep link. Check authenticated Telegram replies recover the original private incident. Check that a known source label from a mismatched origin cannot reach the Metaharness workspace grant.

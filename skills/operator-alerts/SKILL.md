@@ -1,7 +1,7 @@
 ---
 name: operator-alerts
 description: "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours."
-version: 1.1.13
+version: 1.1.14
 repo_scoped: false
 ---
 
@@ -38,6 +38,8 @@ Send a decision alert with `--decision-question`, a stable `--event-id` and an o
 
 An alert is dispatched to every configured channel (OS notification, Telegram and the rest), never to one chosen gateway. A plugin declares the alerts it raises in the `alerts` block of its `plugin.json`.
 
+Supply a registered project or plugin identity with `--source`, an invocation-stable `--event-id`, and structured source context with `--context-json` when available. Use `--systemd-failure` in a registered OnFailure handler to derive the event and receipt from systemd. Prefer an exact service or plugin receipt to raw logs. Operator delivery gets the safe summary, source and useful reference. The incident retains fuller evidence for the responder.
+
 `telegram-replies --json` exits 1 on a terminal handoff failure. An idle poll exits 0.
 
 ### Web Push
@@ -57,5 +59,7 @@ The Automations task checks Metaharness receipts through terminal resolution. A 
 Set `system_monitor_workspace` to the registered Git checkout that supplies the linked System Monitor plugin. Verified fleet pressure starts read-only diagnosis there. Every pressure episode has its own response key. To replay a retained local load episode with matching telemetry, use `alerts responder-reconcile --event-id ID --replay-pressure --dry-run --json` and omit `--dry-run` to start the regular responder without sending another notification.
 
 The agent handling an alert establishes its cause from evidence: logs, a safe reproduction where one is possible, and the code that raised the alert.
+
+The responder verifies the registered owner checkout on the execution node before Metaharness creates a job. Set `repair_node` to an enrolled node when the owner checkout lives there. Unresolved sources remain recorded without repair dispatch. Complete the incident's scoped preflight in the working checkout and reference its receipt in the result.
 
 While handling an alert, never push, publish, release, deploy, delete data, spend money or change credentials unless that action is separately authorized; stop and report it instead. The `allow_verified_deploys` setting is one such authorization: it lets the responder follow a verified owner's release procedure after its gates pass.

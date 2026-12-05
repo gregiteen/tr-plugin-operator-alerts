@@ -74,3 +74,11 @@ Declare the existing notification implementation as a named host runtime module.
 ## Droplet pressure response
 
 The monitor records typed pressure evidence before sending. Alerts resolves the episode through the installed monitor, binds an enabled registered Git checkout, and stores a separate response key per episode.
+
+## AR-10 — Source context and verified repair ownership
+
+Build one bounded source context at the shared send boundary. Keep the public incident projection separate from private evidence and pass the same retained context to retries and Metaharness. Check registered project roots, plugin provenance and declared scheduled tasks ahead of dispatch. Resolve the repair workspace on the selected enrolled host. No generic fallback receives an unresolved repair. Metaharness retains its native bootstrap, Git protection and admission checks, and the receiving agent records its scoped acknowledgment.
+
+The delivery boundary formats safe incident context once and applies channel-specific length and formatting. Telegram force-reply records reference the private incident. Verify a systemd producer against its running handler, active invocation, OnFailure relationship and service-configured source. Verify checkout producers against the registered source and observed working directory.
+
+The existing send command reads the systemd monitor environment when explicitly selected by a handler. It derives the invocation's event identity and journal reference once for all systemd producers.

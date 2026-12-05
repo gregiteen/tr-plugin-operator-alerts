@@ -58,3 +58,9 @@ Provide the existing owner notification operation to native producer plugins, wi
 ## Droplet pressure response
 
 Route a verified System Monitor pressure episode to its registered owner checkout. Start diagnosis read-only, keep retries within that episode, and verify a real incident through the installed CLI.
+
+## AR-10 — Source context and verified repair ownership
+
+Preserve structured source, origin and operation information and bounded failure evidence or a receipt in every incident, including informational delivery. Keep operator output and links safe. Recover provable context for legacy callers with sparse inputs. Only a registered and verified owner on an enrolled node can receive write-capable repair. Keep unresolved identity explicit, preserve the existing incident and response ledgers, and keep automatic responses at critical priority.
+
+Operator channel delivery includes available source, operation, short redacted failure facts and an incident link or reference within the channel budget. Preserve the original links and authenticated reply correlation. Require trusted origin binding as well as an owner on the repair node before granting write access.

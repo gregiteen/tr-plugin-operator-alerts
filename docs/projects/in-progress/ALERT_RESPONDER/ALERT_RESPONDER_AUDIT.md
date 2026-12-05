@@ -84,3 +84,11 @@ The plugin CLI calls `sendNotification` from `notify-core.mjs`. The manifest has
 ## Droplet pressure response
 
 The production pressure alert entered the generic fallback and selected an unrelated invalid Git checkout. An exhausted response then suppressed a different monitored pressure episode.
+
+## AR-10 — Source context and verified repair ownership
+
+**Audit Status: Complete for implementation.** The Mac mini runs Total Recall 3.52.20 with linked Operator Alerts 1.1.11, Automations 1.4.9, System Monitor 1.8.1 and Metaharness 0.5.44. The cloud uses Total Recall 3.52.20, unlinked Operator Alerts 1.1.11 at `f2ee7e8`, Automations 1.4.9, System Monitor 1.8.1 and Metaharness 0.5.43. Project Manager verified registered Portfolio and Operator Alerts projects on the mini. The cloud replay used fallback `/opt` with `verified_owner=false`. Metaharness inspected Git protection paths under that grant and failed on unrelated invalid JSN scratch metadata before launch. Preserve that check. The mini's native Codex gate is active. Existing bootstrap, dependency and gate-adapter coverage passed 36/36.
+
+`sendNotification` is the shared CLI and native plugin entry. The incident ledger saves text and a link, while the responder rebuilds incident data separately. The scheduler's legacy ID and title nominate a task, and health/direct producers may only name a source. The linked source path, an enabled project registry entry and exact declared task are stronger evidence than a producer label. Installed package provenance identifies a plugin and its revision. Alone it does not prove a writable checkout. Legacy timestamps and incident identity are ledger evidence. A declared source and a safely recognized legacy task tuple are claims until independently matched. No producer receipt, originating process, release or error details can be recovered just from generic alert prose. A recorder hostname proves where it was ingested, and identifies the origin only for a local producer.
+
+Coordinator review confirmed that the original dispatch message reaches every adapter without the retained context. Telegram stores decision routing metadata separately from the incident. A source label can identify a candidate owner but cannot prove the producer originated there. Cloud systemd 257 exposes the inverse OnFailure association on the handler.
