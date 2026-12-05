@@ -53,3 +53,7 @@ Test fair inspection under rate limits and recovery of an exact unattended stall
 ## AI Models integration AIM-13
 
 Expose the notification module in the manifest, run configured gates and verify host resolution with the AI Models native caller.
+
+## Droplet pressure response
+
+Validate pressure evidence and owner binding, test repeat and fresh episodes, run the exact Mac mini release gates, deploy the pinned sources and verify the production receipt.

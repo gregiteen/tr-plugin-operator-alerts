@@ -258,6 +258,44 @@ describe('send and runner', () => {
   });
 });
 
+describe('verified System Monitor pressure response', () => {
+  it('isolates episodes, deduplicates retries and uses only the registered diagnostic workspace', async () => {
+    const { respondToAlert, conditionKey, recordPath, recordStore, writeResponderConfig } = await import('./responder.mjs');
+    const { runResponse } = await import('./responder-run.mjs');
+    const event = { ...alert, source: 'system-monitor', cwd: '/untrusted', title: 'Load pressure',
+      eventId: 'mesh-pressure-' + '1'.repeat(24) };
+    const next = { ...event, eventId: 'mesh-pressure-' + '2'.repeat(24) };
+    const spawn = fakeSpawn();
+    const replies = { route: { ok: true, selected: 'codex' }, dispatch: { ok: true, job: 'job' },
+      watch: { ok: true, status: { state: 'running' } } };
+    const run = vi.fn((_bin, args) => ({
+      status: 0, stdout: JSON.stringify(replies[args.find(arg => Object.hasOwn(replies, arg))]),
+    }));
+    const workspace = '/registered/system-monitor';
+    writeResponderConfig({ enabled: true, workspace: '/fallback', system_monitor_workspace: workspace, allow_verified_deploys: true });
+    const proof = async eventId => ({ eventId, node: 'cloud.example.test', metric: 'load' });
+    expect(await respondToAlert(event, { now, spawn, verifyPressure: async () => null })).toMatchObject({ status: 'skipped' });
+    expect(spawn).not.toHaveBeenCalled();
+    expect(await respondToAlert(event, { now, spawn, verifyPressure: proof })).toMatchObject({ status: 'dispatching' });
+    const store = recordStore(conditionKey(event));
+    const workspaceResolver = vi.fn(async () => workspace);
+    expect(await runResponse(recordPath(conditionKey(event)), {
+      run, settleMs: 0, resolvePressureWorkspace: workspaceResolver,
+    })).toMatchObject({ status: 'dispatched', workspace, verified_owner: true, allow_verified_deploys: false });
+    expect(workspaceResolver).toHaveBeenCalledWith(workspace);
+    const dispatch = run.mock.calls.find(([, args]) => args.includes('dispatch'));
+    expect(JSON.parse(dispatch[2].input)).toMatchObject({ cwd: workspace, permissions: { read: true, write: false } });
+    store.write({ ...store.read(null), status: 'blocked', finished_at: new Date(now).toISOString() });
+    expect(await respondToAlert(event, { now, spawn, verifyPressure: proof })).toMatchObject({ status: 'duplicate' });
+    expect(await respondToAlert(next, { now, spawn, verifyPressure: proof })).toMatchObject({ status: 'dispatching' });
+    run.mockClear();
+    expect(await runResponse(recordPath(conditionKey(next)), {
+      run, settleMs: 0, resolvePressureWorkspace: async () => null,
+    })).toMatchObject({ status: 'blocked', workspace: null, verified_owner: false });
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
 describe('response reconciliation', () => {
   it('moves an unattended stall to retry only after Metaharness confirms termination', async () => {
     const { respondToAlert, writeResponderConfig, recordStore, conditionKey, DISPATCH_LEASE_MS } = await import('./responder.mjs');

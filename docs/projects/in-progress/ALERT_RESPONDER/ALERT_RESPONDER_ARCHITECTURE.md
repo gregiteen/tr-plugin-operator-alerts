@@ -70,3 +70,7 @@ Update the observation timestamp when admission defers a retry. Recheck the exac
 ## AI Models integration AIM-13
 
 Declare the existing notification implementation as a named host runtime module. The producer selects whether automatic incident response is needed.
+
+## Droplet pressure response
+
+The monitor records typed pressure evidence before sending. Alerts resolves the episode through the installed monitor, binds an enabled registered Git checkout, and stores a separate response key per episode.

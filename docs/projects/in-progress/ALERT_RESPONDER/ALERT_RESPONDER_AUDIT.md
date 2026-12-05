@@ -80,3 +80,7 @@ AR-09. Responses to System Monitor alerts had no model policy: the runner routed
 ## AI Models integration AIM-13
 
 The plugin CLI calls `sendNotification` from `notify-core.mjs`. The manifest has no runtime binding for in-process callers. Provider credit failures must reach the same Operator Alerts receipt ledger without launching the alert responder.
+
+## Droplet pressure response
+
+The production pressure alert entered the generic fallback and selected an unrelated invalid Git checkout. An exhausted response then suppressed a different monitored pressure episode.

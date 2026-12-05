@@ -1,7 +1,7 @@
 ---
 name: operator-alerts
 description: "Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours."
-version: 1.1.11
+version: 1.1.13
 repo_scoped: false
 ---
 
@@ -53,6 +53,8 @@ This plugin owns: `(terminal-notifier|notify-send)\s`.
 `total-recall alerts responder [status|enable|disable|log|set <JSON>]` controls the Metaharness responder. An alert that reports a problem needs an agent to investigate and address it, not only a notification. Report an actual system failure with `alerts send --failure`, a stable event ID, and the owning source. Automation failures and explicit `--respond` also enter the responder. Duplicate conditions and hourly limits still apply. Use `--no-respond` for the responder's own outcome messages and use `--source alert-responder` to prevent loops.
 
 The Automations task checks Metaharness receipts through terminal resolution. A resolved response contains verification evidence. Failed starts, expired leases and retryable failures remain queued for recovery. A blocked response records an escalation. Use `alerts responder-reconcile --event-id ID --dry-run --json` to inspect an existing alert and omit `--dry-run` to recover it. The original delivery is not sent again.
+
+Set `system_monitor_workspace` to the registered Git checkout that supplies the linked System Monitor plugin. Verified fleet pressure starts read-only diagnosis there. Every pressure episode has its own response key. To replay a retained local load episode with matching telemetry, use `alerts responder-reconcile --event-id ID --replay-pressure --dry-run --json` and omit `--dry-run` to start the regular responder without sending another notification.
 
 The agent handling an alert establishes its cause from evidence: logs, a safe reproduction where one is possible, and the code that raised the alert.
 

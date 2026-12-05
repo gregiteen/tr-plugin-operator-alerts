@@ -8,6 +8,7 @@ import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { PluginStateStore } from './ssss-store.mjs';
 import { buildTask, gitRoot, scheduledFailure, saveResponse } from './responder.mjs';
+import { pressureEvent, pressureWorkspace } from './pressure-response.mjs';
 
 const STEP_TIMEOUT_MS = 120_000;
 const SETTLE_MS = 45_000;
@@ -33,7 +34,7 @@ export function dispatchRequest(record, agent, model, backgroundKey) {
     ...(isRepairAlert(record) ? { role: 'repair' } : {}),
     // Alert responses are priority 1: Metaharness drains them ahead of every other queued job.
     priority: 'critical',
-    permissions: { read: true, write: record.verified_owner === true && record.allow_verified_deploys === true }, maxTurns: record.max_turns,
+    permissions: { read: true, write: !record.pressure && record.verified_owner === true && record.allow_verified_deploys === true }, maxTurns: record.max_turns,
     ...(model ? { model } : {}),
     ...(backgroundKey ? { backgroundKey } : {}),
     ...(!record.decision_reply ? { resultSchema: RESOLUTION_SCHEMA } : {}),
@@ -149,14 +150,29 @@ async function start(record, { run, env, settleMs, checkpoint }) {
 /**
  * @returns {Promise<object>} the updated record
  */
-export async function runResponse(recordPath, { run = spawnSync, env = process.env, settleMs = SETTLE_MS, now = Date.now } = {}) {
+export async function runResponse(recordPath, { run = spawnSync, env = process.env, settleMs = SETTLE_MS,
+  now = Date.now, resolvePressureWorkspace = pressureWorkspace } = {}) {
   const file = new PluginStateStore(recordPath, 'operator-alerts');
   const pending = file.read(null);
   if (!pending || pending.status !== 'dispatching' || (!pending.incident && typeof pending.task !== 'string')) {
     throw new Error('No pending alert response in this record');
   }
   let record = pending;
-  if (pending.incident) {
+  if (pending.incident && pressureEvent(pending.incident)) {
+    const workspace = pending.pressure && await resolvePressureWorkspace(pending.workspace);
+    if (!workspace) {
+      return saveResponse(file, { ...pending, workspace: null, verified_owner: false, status: 'blocked',
+        finished_at: new Date(now()).toISOString(), error: 'No registered System Monitor source checkout was verified for this episode' });
+    }
+    record = { ...pending, workspace, verified_owner: true, allow_verified_deploys: false,
+      task: [
+        'Diagnose the verified System Monitor pressure episode in the registered System Monitor workspace.',
+        'Perform read-only diagnosis with the Total Recall CLI. Read current telemetry and historical samples for the affected node, identify the responsible service if possible, and verify whether pressure has cleared.',
+        'The episode identifies an affected machine. It does not authorize code, data, service, or deployment changes.',
+        JSON.stringify(pending.pressure),
+        'Return the required structured result with observed evidence. Use resolved only when live telemetry confirms recovery. Use blocked to identify the service and authorization needed for an unresolved condition, or retry for transient missing evidence.',
+      ].join('\n\n') };
+  } else if (pending.incident) {
     const scheduled = scheduledFailure(pending.incident);
     let root = pending.source === 'meta-harness' ? null : gitRoot(pending.cwd);
     if (scheduled) {

@@ -2,6 +2,7 @@ import { decide, DISPATCH_LEASE_MS, listResponses, MAX_RESPONSE_ATTEMPTS, newAtt
   readResponderLog, recordPath, recordStore, respondToAlert, responseReceipt, RESPONDER_SOURCE,
   RETRY_DELAY_MS, saveResponse, startRunner } from './responder.mjs';
 import { observeResponseJob, stopResponseJob } from './responder-run.mjs';
+import { pressureEvent, pressureWorkspace, replayPressureEvidence } from './pressure-response.mjs';
 
 const HOUR_MS = 60 * 60 * 1000;
 const LEGACY_REPLAY_MS = 24 * HOUR_MS;
@@ -9,6 +10,23 @@ const TRACKED = new Set(['dispatching', 'dispatched', 'failed', 'retrying', 'blo
 const heldJobId = error => /^Job (request-[a-f0-9]{32}) is held for host capacity\b/.exec(error ?? '')?.[1];
 const unattended = (observation, now) => observation.state === 'stalled' && observation.waiting === 0 &&
   now - Date.parse(observation.lastEventAt) >= DISPATCH_LEASE_MS;
+
+/** Replay the existing incident and live dispatch path without sending another alert. */
+export async function replayPressureResponse({ eventId, dry = false, now = Date.now() } = {}) {
+  const failure = error => ({ ok: false, event_id: eventId, error });
+  const source = 'system-monitor';
+  if (!pressureEvent({ source, eventId })) return failure('Specify an exact System Monitor pressure event ID');
+  const { responseIncident } = await import('./notify-core.mjs');
+  const incident = responseIncident(source, eventId);
+  if (!incident) return failure('No unreviewed original System Monitor incident was retained for that event');
+  const evidence = await replayPressureEvidence(incident, now);
+  if (!evidence) return failure('The original incident does not match sustained local System Monitor load history');
+  const workspace = await pressureWorkspace(readResponderConfig().system_monitor_workspace);
+  if (!workspace) return failure('No registered System Monitor workspace was verified');
+  const response = await respondToAlert(incident, { dry, now, verifyPressure: async () => evidence });
+  return { ok: ['dispatching', 'duplicate', 'rate-limited'].includes(response.status),
+    event_id: eventId, replay: true, workspace, evidence, response };
+}
 
 function retry(record, at, error, state) {
   const attempts = record.attempts ?? 1;
@@ -160,7 +178,8 @@ export async function reconcileResponses({ eventId, dry = false, now = Date.now(
     }
     const next = newAttempt({ ...current, incident: alert, attempts, workspace: config.workspace,
       max_turns: config.max_turns, max_budget_usd: config.max_budget_usd,
-      allow_verified_deploys: config.allow_verified_deploys }, at);
+      allow_verified_deploys: config.allow_verified_deploys,
+      ...(current.pressure ? { workspace: config.system_monitor_workspace, allow_verified_deploys: false } : {}) }, at);
     if (dry) return report('would-dispatch');
     const saved = await saveResponse(file, next);
     return append({ ...saved, runner_pid: startRunner(recordPath(current.key), spawn) });

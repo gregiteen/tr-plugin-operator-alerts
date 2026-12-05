@@ -12,12 +12,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PluginStateStore, listPluginStates } from './ssss-store.mjs';
+import { pressureEvent, pressureEvidence } from './pressure-response.mjs';
 
 /** Alerts the responder sends about its own work. They never start an agent. */
 export const RESPONDER_SOURCE = 'alert-responder';
 export const DEFAULT_CONFIG = Object.freeze({
   enabled: false,
   workspace: null,
+  system_monitor_workspace: null,
   max_per_hour: 4,
   cooldown_hours: 6,
   skip_sources: [],
@@ -49,6 +51,10 @@ export function validateResponderConfig(value) {
   if (typeof merged.enabled !== 'boolean') throw new Error('enabled must be true or false');
   if (typeof merged.allow_verified_deploys !== 'boolean') throw new Error('allow_verified_deploys must be true or false');
   if (merged.workspace !== null && (typeof merged.workspace !== 'string' || !path.isAbsolute(merged.workspace))) throw new Error('workspace must be an absolute folder or null');
+  if (merged.system_monitor_workspace !== null && (typeof merged.system_monitor_workspace !== 'string' ||
+      !path.isAbsolute(merged.system_monitor_workspace))) {
+    throw new Error('system_monitor_workspace must be an absolute folder or null');
+  }
   if (!Number.isInteger(merged.max_per_hour) || merged.max_per_hour < 1 || merged.max_per_hour > 60) throw new Error('max_per_hour must be an integer from 1 to 60');
   if (typeof merged.cooldown_hours !== 'number' || !(merged.cooldown_hours > 0) || merged.cooldown_hours > 168) throw new Error('cooldown_hours must be above 0 and at most 168');
   if (!Array.isArray(merged.skip_sources) || merged.skip_sources.some((s) => typeof s !== 'string' || !s)) throw new Error('skip_sources must be a list of source names');
@@ -114,6 +120,7 @@ export function scheduledFailure({ source, eventId, title }) {
 
 export function conditionKey({ source = '', title = '', eventId, operatorReply, cwd }) {
   if (operatorReply) return crypto.createHash('sha256').update(JSON.stringify([source, eventId, operatorReply.updateId])).digest('hex');
+  if (pressureEvent({ source, eventId })) return crypto.createHash('sha256').update(JSON.stringify([source, eventId])).digest('hex');
   const normal = String(title).toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
   const root = gitRoot(cwd);
   return crypto.createHash('sha256').update(JSON.stringify(root ? [String(source), normal, root] : [String(source), normal])).digest('hex');
@@ -195,7 +202,8 @@ export function newAttempt(record, at) {
  * Offer one delivered alert to the responder. Never throws: the alert is already sent.
  * @returns {Promise<object>} the decision row
  */
-export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, now = Date.now(), key = conditionKey(alert) } = {}) {
+export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, now = Date.now(),
+  key = conditionKey(alert), verifyPressure = pressureEvidence } = {}) {
   const at = new Date(now).toISOString();
   const base = { at, key, title: alert.title, source: alert.source || null, event_id: alert.eventId || null };
   try {
@@ -220,8 +228,18 @@ export async function respondToAlert(alert, { dry = false, spawn = nodeSpawn, no
     if (dry) return { ...base, ...decision, dry: true };
     const row = { ...base, ...decision };
     if (['dispatching', 'rate-limited'].includes(decision.status)) {
+      let pressure;
+      if (pressureEvent(alert)) {
+        pressure = await verifyPressure(alert.eventId, now);
+        if (pressure?.eventId !== alert.eventId) {
+          const skipped = { ...base, status: 'skipped', reason: 'No verified System Monitor pressure episode' };
+          await ledger().appendInProcess(skipped);
+          return skipped;
+        }
+      }
       const candidate = {
         ...row, incident: { ...alert, at: alert.at || at }, cwd: alert.cwd || null, workspace: config.workspace,
+        ...(pressure ? { pressure, workspace: config.system_monitor_workspace } : {}),
         allow_verified_deploys: config.allow_verified_deploys,
         max_turns: alert.operatorReply ? Math.min(config.max_turns, 8) : config.max_turns,
         max_budget_usd: config.max_budget_usd,

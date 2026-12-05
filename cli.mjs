@@ -9,8 +9,8 @@ const USAGE = `usage:
                                   [--decision-question QUESTION]
                                   [--severity info|high|critical] [--source S] [--failure] [--quiet-hours 22-7] [--config file] [--dry-run] [--no-respond] [--json]
   total-recall alerts responder [status|enable|disable|log [--limit N]]   agent started for each delivered alert
-  total-recall alerts responder set <JSON>      workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd, allow_verified_deploys
-  total-recall alerts responder-reconcile [--event-id ID] [--dry-run] [--json]  verify response outcomes and recover missed alerts
+  total-recall alerts responder set <JSON>      workspace, system_monitor_workspace, max_per_hour, cooldown_hours, skip_sources, max_turns, max_budget_usd, allow_verified_deploys
+  total-recall alerts responder-reconcile [--event-id ID] [--replay-pressure] [--dry-run] [--json]  verify outcomes or replay a recorded local load episode
   total-recall alerts test [--channels ...]     dry-run every configured channel
   total-recall alerts config                    show the merged config (secret names only)
   total-recall alerts config set <channel> <JSON>    persist channel settings through SSSS
@@ -36,6 +36,7 @@ function flags(args) {
     else if (t === '--no-respond') a.noRespond = true;
     else if (t === '--respond') a.respond = true;
     else if (t === '--failure') a.failure = true;
+    else if (t === '--replay-pressure') a.replayPressure = true;
     else if (t.startsWith('--')) a[t.slice(2)] = args[++i];
     else a._.push(t);
   }
@@ -98,12 +99,13 @@ async function execute(argv = []) {
   }
   if (sub === 'responder-reconcile') {
     const options = args.slice(1);
-    if (options.some((arg, i) => !['--event-id', '--dry-run', '--json'].includes(arg) && options[i - 1] !== '--event-id')
+    if (options.some((arg, i) => !['--event-id', '--replay-pressure', '--dry-run', '--json'].includes(arg) && options[i - 1] !== '--event-id')
       || (options.includes('--event-id') && (typeof a['event-id'] !== 'string' || !/^[\w:.-]{1,256}$/.test(a['event-id'])))) {
-      throw new Error('Use responder-reconcile [--event-id ID] [--dry-run] [--json]');
+      throw new Error('Use responder-reconcile [--event-id ID] [--replay-pressure] [--dry-run] [--json]');
     }
-    const { reconcileResponses } = await import('./responder-reconcile.mjs');
-    const result = await reconcileResponses({ eventId: a['event-id'], dry: a.dry });
+    const { reconcileResponses, replayPressureResponse } = await import('./responder-reconcile.mjs');
+    const reconcile = a.replayPressure ? replayPressureResponse : reconcileResponses;
+    const result = await reconcile({ eventId: a['event-id'], dry: a.dry });
     console.log(JSON.stringify(result));
     if (!result.ok) process.exitCode = 1;
     return;

@@ -54,3 +54,7 @@ Every tracked alert receives periodic observation under the configured rate cap.
 ## AI Models integration AIM-13
 
 Provide the existing owner notification operation to native producer plugins, with channel delivery receipts and the existing dedupe behavior.
+
+## Droplet pressure response
+
+Route a verified System Monitor pressure episode to its registered owner checkout. Start diagnosis read-only, keep retries within that episode, and verify a real incident through the installed CLI.
