@@ -1,5 +1,21 @@
 # ALERT_RESPONDER — Audit
 
+## Metaharness failure delivery, December 4, 2026
+
+Audit Status: Complete
+
+Owner baseline b19729e on the Mac mini. Reviewed the existing five-file project, its delivery and handoff history, and the owner preflight receipt without renewing it. Worker mx8ftgh7-0fe4dc8f remains active on the Dispatcher Console in a separate checkout. Its current changes include notify-core.mjs, cli.mjs, plugin.json, alerts.spec.mjs, ssss-store.mjs and ui/home.js.
+
+| Finding | Evidence and effect |
+| --- | --- |
+| OA-ORC-01 | cli.mjs passes all configured channels by default. notify-core.mjs iterates them and records confirmed Telegram message identifiers. High severity bypasses quiet hours. Some suppression and duplicate branches return early without persisting the delivery decision in the ledger. |
+| OA-ORC-02 | notify-core.mjs reserves by event and channel. Guaranteed pre-submission failures are retryable. An attempted provider request with an unverified outcome stays pending without automated reconciliation. The ledger lacks the payload and retry ownership required to resume an undelivered alert after process exit. |
+| OA-ORC-03 | The CLI writes structured per-channel rows before reporting a nonzero result on failed, pending or unverified delivery. A caller must retain partial receipts and retry the stable event so already accepted channels do not deliver again. The optional responder applies condition and rate limits separately from channel delivery. |
+
+Credential references resolve through auth-client.mjs. Telegram sendMessage returns the accepted Message with a message_id. The official API does not document a caller-supplied idempotency key. Ambiguous transport results therefore need an explicit retry and duplicate-delivery policy. No new provider adapter is needed.
+
+Baseline Vitest run on the Mac mini against the owner checkout exited 1 with 24 passed and 22 failed across 4 files. The failure output reports the existing five-second test deadlines while the machine was loaded. No source had changed.
+
 ## Failure ownership and release authority (2026-12-01)
 
 - AR-01. Automations invokes `alerts send` from the scheduling brain with `source=automations`, a stable `plugin-task-` incident ID and the declared task in the title. The 1.1.5 CLI requires `--respond`, which the scheduler does not pass. The installed send dry run reproduced the missing response decision.

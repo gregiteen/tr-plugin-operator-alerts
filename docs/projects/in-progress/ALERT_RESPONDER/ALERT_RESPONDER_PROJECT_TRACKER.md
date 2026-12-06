@@ -1,5 +1,11 @@
 # ALERT_RESPONDER — Project Tracker
 
+## Metaharness failure delivery
+
+- [x] Record owner audit and baseline.
+- [/] Implement retry and suppression evidence with stable job identity.
+- [ ] Verify the dispatcher and integrated Mac mini receipts, then obtain owner landing.
+
 ## Actionable usage alerts and replies
 
 2026-11-30 confirmed the operator wants intervention-only usage notifications and replies routed to the incident owner. Source and installed verification are in progress.

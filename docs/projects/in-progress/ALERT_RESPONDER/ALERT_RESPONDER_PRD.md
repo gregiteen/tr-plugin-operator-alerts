@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — PRD
 
+## Metaharness failure delivery
+
+Fan out independently for every configured channel. Make a partial, deferred, suppressed or ambiguous delivery visible to the producer. A retry for the same event preserves accepted channels. Different job IDs must remain independent even when the jobs report the same error.
+
 ## Failure ownership and release authority (2026-12-01)
 
 - Route delivered failure alerts from application brains and the default brain through the existing responder. Resolve a scheduled failure against the failed owner's declared task. Use a registered project context for application alerts. Escalate when a repair owner cannot be verified.

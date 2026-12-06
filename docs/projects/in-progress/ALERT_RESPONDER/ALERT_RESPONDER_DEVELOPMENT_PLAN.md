@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — Development Plan
 
+## Metaharness failure delivery
+
+Add retry eligibility and visible suppression for failure alerts. Cover partial acceptance and a distinct same-kind job with isolated tests. Integrate with the active dispatch console changes after they are available, then run the owner and integration checks on the Mac mini.
+
 ## Failure ownership and release authority (2026-12-01)
 
 1. Restore CLI handoff for ordinary sends while preserving usage and decision handling. Carry the alert origin into the responder and scope deduplication by project.

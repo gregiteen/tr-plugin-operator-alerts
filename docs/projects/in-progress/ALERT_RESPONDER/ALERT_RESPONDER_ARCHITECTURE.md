@@ -1,5 +1,9 @@
 # ALERT_RESPONDER — Architecture
 
+## Metaharness failure delivery
+
+Keep delivery receipts and retry eligibility at the channel reservation. Scope failures by their event identity. Preserve existing responder loop controls. Use Auth-backed delivery and record when a provider outcome cannot be verified.
+
 ## Failure ownership and release authority (2026-12-01)
 
 The delivery hook carries the caller's working directory into the responder. The detached runner resolves registered Git project roots through Total Recall. Scheduled incidents match the installed manifest task and its registered source checkout. A verified application root supplies context for a direct alert. A configured registered fallback supports diagnosis only. The runner records the chosen workspace and its resolution. Metaharness routes on fixed task text and receives bounded incident evidence through stdin. Its launch and watch receipts distinguish a live job, a terminal failure and an unconfirmed job.
