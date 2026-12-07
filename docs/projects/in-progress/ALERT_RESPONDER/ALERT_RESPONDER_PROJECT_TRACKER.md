@@ -1,5 +1,10 @@
 # ALERT_RESPONDER — Project Tracker
 
+## Telegram replies runner timeout and recovery
+
+- [ ] **Telegram reply runner.** Preserve the verified recovery and check timeout-after-output handling without replaying operator replies.
+- [ ] **Verified scheduled repair dispatch.** Coordinate durable provenance with Automations, retry only still-open and verifiable blocked incidents, and prove a real repair job reaches a terminal result once.
+
 ## Actionable usage alerts and replies
 
 2026-11-30 confirmed the operator wants intervention-only usage notifications and replies routed to the incident owner. Source and installed verification are in progress.
@@ -107,3 +112,5 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 - 2026-12-05T14:48Z | Codex | Integrated the shared systemd intake, verified source bindings, enriched operator delivery and resumed authenticated Telegram replies against the current upstream. | Both owner checks passed on the Mac mini in gate `a9adc5fa-1e62-424b-a2b1-d613f6fb5e22` against the integrated working tree. Git owner validation was tightened after that run and needs the final clean-source receipt. |
 - 2026-12-05T14:55Z | Codex | Published the shared release tag and verified version 1.1.14 at `c48059544a3ae226bbc44ca4ed4446b9010e8e4c` on the cloud and Mac mini. | Clean-source gate `74d9dc10-cd8c-4f02-b163-6afc8a8b9928` ran both configured checks and passed 66 tests. The cloud install wrapper timed out after the plugin adopted the exact commit. Verified installed provenance, manifest, command behavior and responder settings independently, then stopped the orphaned installer. |
 - 2026-12-05T14:55Z | Codex | Checked installed source context with the original mail invocation, an actual prior scheduled alert and an existing health episode, without delivering another notification. | The cloud CLI derived `systemd:mail:jsn-mail-poll.service:c422f20bc8df4ea9b5d4da211b68a822` and its journal reference. It refused to treat a shell as an authenticated systemd handler. The scheduled input proved the declared operation and first failure slot, with no verified retained run at the time of the preview. The health input resolved the installed plugin at 1.8.5. Its producer invocation and runtime failure details were absent in the sparse send. The integrated adapter fixture verified enriched Telegram delivery, redaction, deep links and authenticated receipt recovery. The cloud resolved the Portfolio Git root on the mini across Mesh, and an unknown identity returned no workspace. No new repair job was started by these checks. |
+- 2026-12-06T02:07:48Z — Codex updated the five project documents. Recorded the timeout with child exit 0 and the later successful idle slot. No live alert or reply was sent during planning.
+- 2026-12-06T02:11:39Z — Codex. Linked the Mini and cloud responder logs to the installed source verifier and the producer's record ordering. Recorded why repeated alerts can remain blocked.

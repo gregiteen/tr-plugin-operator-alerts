@@ -1,5 +1,11 @@
 # ALERT_RESPONDER — PRD
 
+## Telegram replies runner timeout and recovery
+
+Report reply outcomes and wrapper timeouts distinctly. A recovered idle slot closes the reply-runner incident. Termination must leave authenticated replies safe to reconcile once.
+
+A verified, eligible scheduler failure produces one repair job or an actionable and recoverable admission record. An incomplete producer receipt remains recoverable while the original task is still failed. Forged, unknown, or ambiguous owners remain blocked from writes.
+
 ## Response completion and recovery (2026-12-04)
 
 - Keep actionable incidents open until the job establishes recovery with evidence or records an explicit block for the operator. Treat a started job as in progress.

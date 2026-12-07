@@ -1,5 +1,15 @@
 # ALERT_RESPONDER — Development Plan
 
+## Telegram replies runner timeout and recovery
+
+1. Correlate the recovered slot with the prior wrapper timeout. Reproduce JSON completion followed by a child that remains open in an isolated fixture.
+2. Verify bounded completion and reply deduplication. Fix teardown or receipt classification if the timeout is reproducible. Confirm a later installed idle slot without sending an external test message.
+
+### Scheduled repair provenance
+
+1. Verify recovery for the observed blocked receipts when Automations can provide the persisted evidence. Cover ordinary and composed schedules, delayed record availability, duplicate sends, known recovery and forged ownership in integration tests.
+2. Verify one live eligible incident produces a linked Metaharness job and one terminal responder outcome. Record actionable reasons when admission is held or blocked.
+
 ## Response completion and recovery (2026-12-04)
 
 1. Persist incident and attempt identity across dispatch and job termination. Require a structured resolution with verification evidence. Keep the source and job references on recovery receipts.

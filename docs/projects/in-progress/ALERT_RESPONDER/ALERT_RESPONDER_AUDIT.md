@@ -1,5 +1,11 @@
 # ALERT_RESPONDER — Audit
 
+## Telegram replies runner timeout and recovery
+
+Mac mini `telegram-replies --json` (`plugin-tasks:11e453adf62b445ae7c1`) was recorded as timeout exit 124 on the December 4 17:20 Mountain slot. The same receipt captured child exit 0 and `status: idle`. The December 5 18:38 slot completed idle with exit 0. The timeout and later recovery apply to the reply runner, independently of alert delivery.
+
+The responder is enabled on the Mini and cloud, with a cap of four starts per hour and six-hour cooldown. The ledger records scheduled backup, Hermes, OpenWiki and cloud capacity repair responses blocked because alert origin could not be verified. The calendar alert was deduplicated against an already blocked response. The installed Mini `source-context.mjs` matches the owner checkout and only resolves static manifest tasks before reading the scheduler plugin record. The producer currently saves that record after delivery.
+
 ## Missed and unverified responses (2026-12-04)
 
 - AR-05. Both active responders exclude all Metaharness incidents. The Mini ledger skipped direct pipeline failures and scheduled Metaharness commands. Capacity, quota and circuit breaker signals already have separate protection and must retain it.

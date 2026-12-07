@@ -1,5 +1,11 @@
 # ALERT_RESPONDER — Architecture
 
+## Telegram replies runner timeout and recovery
+
+Operator Alerts owns reply transport and reconciliation. Automations owns wrapper timeout and terminal receipt state. Preserve the child's redacted outcome alongside any wrapper termination.
+
+Verify both registered manifest tasks and registered composed bindings against the scheduler's durable incident record. Use the same stable incident identity for notification, admission and reconciliation. Verify the actual owner independently and preserve the start-rate cap, deduplication and deployment authority.
+
 ## Response completion and recovery (2026-12-04)
 
 Operator Alerts owns the durable condition record and append-only responder ledger. Metaharness owns execution, model selection, job identity and terminal receipts. Each launch reserves an idempotent Metaharness background key in the condition record before dispatch. The Automations task reconciles local response records and exact job receipts. It recovers missing launches after their leases expire and retries confirmed failures within policy. It leaves live or held jobs tracked and suppresses repeat alerts during active work. Exact historical replay restores retained responder evidence and consults any associated job before retrying.
