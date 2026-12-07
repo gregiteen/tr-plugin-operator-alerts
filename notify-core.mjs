@@ -524,10 +524,14 @@ function logMarkdown(title, message, results, severity, source) {
   return history.appendInProcess({ timestamp: new Date().toISOString(), title, message, results, severity, source });
 }
 
+/** Unforgeable in-process marker used by watch.mjs to bind verified operational watch alerts. */
+export const WATCH_ORIGIN = Symbol('operator-alerts.watch-origin');
+
 export async function sendNotification(opts) {
   const {
     channels = null, eventId: rawEventId, incidentUrl: suppliedIncidentUrl = null, severity = 'info', source: rawSource = '',
     dry = false, quietHours = null, cwd = process.cwd(), config = null, respond = true, sourceContext: provided,
+    trustedOrigin = null,
   } = opts;
   const source = ownerId(safeAlertText(rawSource, 120)) || '';
   const eventId = typeof rawEventId === 'string' && rawEventId
@@ -545,6 +549,9 @@ export async function sendNotification(opts) {
   try { context = captureSourceContext(input, provided); }
   catch { context = { ...captureSourceContext(input, provided, { plugins: [], projects: [] }), registryUnavailable: true }; }
   if (source === 'automations') context = await attachScheduledOrigin(context, eventId);
+  if (trustedOrigin === WATCH_ORIGIN && source && eventId?.startsWith('watch:')) {
+    context = { ...context, origin: { verified: true, binding: 'operational-watch', source } };
+  }
   const owner = ownerId(context.scheduled?.component || source);
   const sourceUrl = producerUrl(suppliedIncidentUrl);
   const fullMessage = decision ? `${message}\n\nDecision needed: ${decision}` : message;

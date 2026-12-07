@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { loadConfig, reviewIncident, sendNotification } from './notify-core.mjs';
+import { WATCH_ORIGIN, loadConfig, reviewIncident, sendNotification } from './notify-core.mjs';
 import { safeAlertText } from './source-context.mjs';
 import { PluginStateStore } from './ssss-store.mjs';
 
@@ -31,7 +31,7 @@ export const DEFAULT_WATCH_CONFIG = Object.freeze({
   lessonFailedThreshold: 3,
   maxLoadPerCore: 2,
   minDiskFreeBytes: 10 * 1024 * 1024 * 1024,
-  probeTimeoutMs: 45_000,
+  probeTimeoutMs: 90_000,
 });
 
 const ARCHIVED_LEGACY_DEAD_END = /Legacy internal reasoning has no replay request|original record is archived/i;
@@ -730,17 +730,25 @@ export async function runOperationalWatch({
   const detectedByKey = new Map();
   const succeededDomains = new Set();
 
-  for (const domain of selected) {
+  const probedEntries = await Promise.all(selected.map(async domain => {
     try {
       const probed = await probeDomain(domain, { exec, state, now, config: mergedConfig });
-      succeededDomains.add(domain);
-      if (domain === 'project-manager' && probed.campaignScope !== undefined) {
-        nextCampaignScope = probed.campaignScope;
-      }
-      domainResults[domain] = { ok: true, detected: probed.conditions.length };
-      for (const condition of probed.conditions) detectedByKey.set(condition.key, condition);
+      return { domain, ok: true, probed };
     } catch (error) {
-      domainResults[domain] = { ok: false, error: safeAlertText(error.message || error, 240) };
+      return { domain, ok: false, error: safeAlertText(error.message || error, 240) };
+    }
+  }));
+
+  for (const entry of probedEntries) {
+    if (entry.ok) {
+      succeededDomains.add(entry.domain);
+      if (entry.domain === 'project-manager' && entry.probed.campaignScope !== undefined) {
+        nextCampaignScope = entry.probed.campaignScope;
+      }
+      domainResults[entry.domain] = { ok: true, detected: entry.probed.conditions.length };
+      for (const condition of entry.probed.conditions) detectedByKey.set(condition.key, condition);
+    } else {
+      domainResults[entry.domain] = { ok: false, error: entry.error };
     }
   }
 
@@ -781,9 +789,10 @@ export async function runOperationalWatch({
       sourceContext: {
         kind: 'health',
         component: condition.owner || 'operator-alerts',
-        operation: condition.operation || `alerts watch (${condition.domain})`,
+        operation: condition.key,
         evidenceSummary: condition.evidenceSummary,
       },
+      trustedOrigin: WATCH_ORIGIN,
       dry,
       config: alertConfig,
       respond: condition.respond === true,

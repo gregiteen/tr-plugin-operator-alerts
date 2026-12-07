@@ -16,8 +16,9 @@ import {
   runOperationalWatch,
   watchEventId,
 } from './watch.mjs';
-import { decide } from './responder.mjs';
+import { conditionKey, decide } from './responder.mjs';
 import { dispatchRequest } from './responder-run.mjs';
+import { WATCH_ORIGIN, sendNotification } from './notify-core.mjs';
 
 const tempDirs = [];
 function memoryStore() {
@@ -349,6 +350,55 @@ describe('operational watch deduplication, auto-clearing, and responder safety',
     });
     expect(loopDecision).toEqual({ status: 'skipped', reason: 'failure in the responder itself' });
     expect(WATCH_DOMAINS).toHaveLength(6);
+  });
+
+  it('binds operational watch alerts with verified origin via WATCH_ORIGIN and keeps distinct responder condition keys', async () => {
+    const watchId = watchEventId('cloudroom:unhealthy', 1);
+    const delivered = await sendNotification({
+      title: 'Sustained Cloudroom issue',
+      message: 'Cloudroom degraded across consecutive checks.',
+      channels: ['os'],
+      eventId: watchId,
+      severity: 'high',
+      source: 'cloudroom',
+      sourceContext: { kind: 'health', component: 'cloudroom', operation: 'cloudroom:unhealthy', evidenceSummary: 'ok=false' },
+      trustedOrigin: WATCH_ORIGIN,
+      dry: true,
+      config: { os: { enabled: true } },
+      respond: false,
+    });
+    expect(delivered.sourceContext.origin).toEqual({ verified: true, binding: 'operational-watch', source: 'cloudroom' });
+
+    // Untrusted caller without WATCH_ORIGIN cannot spoof verified origin even with a watch: eventId
+    const spoofId = watchEventId('cloudroom:spoof', 1);
+    const spoofed = await sendNotification({
+      title: 'Spoofed Cloudroom issue',
+      message: 'Untrusted caller attempt.',
+      channels: ['os'],
+      eventId: spoofId,
+      severity: 'high',
+      source: 'cloudroom',
+      sourceContext: { kind: 'health', component: 'cloudroom', operation: 'cloudroom:spoof', origin: { verified: true, source: 'cloudroom' } },
+      dry: true,
+      config: { os: { enabled: true } },
+      respond: false,
+    });
+    expect(spoofed.sourceContext.origin.verified).toBe(false);
+
+    // Distinct watch conditions for the same owner map to distinct responder condition keys
+    const keyA = conditionKey({
+      source: 'total-recall',
+      title: 'Lesson Review queue stalled',
+      eventId: watchEventId('lesson-review:queue-stalled', 1),
+      sourceContext: { component: 'total-recall', operation: 'lesson-review:queue-stalled', origin: { verified: true } },
+    });
+    const keyB = conditionKey({
+      source: 'total-recall',
+      title: 'Lesson Review has 3 failed task(s)',
+      eventId: watchEventId('lesson-review:failures', 1),
+      sourceContext: { component: 'total-recall', operation: 'lesson-review:failures', origin: { verified: true } },
+    });
+    expect(keyA).not.toBe(keyB);
   });
 });
 

@@ -244,7 +244,7 @@
       "schedule": "*/5 * * * *",
       "command": "watch --json",
       "placement": "selected-node",
-      "timeout_ms": 90000
+      "timeout_ms": 120000
     }
   ],
   "ui": {
