@@ -135,7 +135,7 @@ export function decide({ alert, config, record = null, rows = [], now = Date.now
   if (alert.source === RESPONDER_SOURCE) return { status: 'skipped', reason: 'sent by the responder' };
   if (!config.enabled) return { status: 'disabled' };
   const scheduled = scheduledFailure(alert);
-  if (scheduled?.id === 'operator-alerts' && /^(telegram-replies|responder-reconcile)(\s|$)/.test(scheduled.command)) {
+  if (scheduled?.id === 'operator-alerts' && /^(telegram-replies|responder-reconcile|watch)(\s|$)/.test(scheduled.command)) {
     return { status: 'skipped', reason: 'failure in the responder itself' };
   }
   if (alert.source === 'meta-harness' && (

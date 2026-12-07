@@ -28,6 +28,7 @@ total-recall alerts push-key --server ORIGIN --credential AUTH_NAME --json
 total-recall alerts push-subscribe --server ORIGIN --credential AUTH_NAME --json  # Subscription JSON on stdin
 total-recall alerts push-unsubscribe --server ORIGIN --credential AUTH_NAME --id ID --json
 total-recall alerts telegram-replies  # Collect replies on the selected node
+total-recall alerts watch [--domains LIST] [--dry-run] [--json]  # Deduplicated, auto-clearing operational watch across verified plugins
 ```
 
 ## What deserves an alert

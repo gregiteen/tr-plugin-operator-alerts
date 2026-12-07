@@ -31,6 +31,7 @@
     "responder.mjs",
     "responder-run.mjs",
     "responder-reconcile.mjs",
+    "watch.mjs",
     "ssss-store.mjs",
     "ui/",
     "skills/"

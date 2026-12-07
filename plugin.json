@@ -200,6 +200,16 @@
         "description": "Collect authenticated replies to Telegram decision alerts and route one to its owner",
         "effect": "write",
         "output": "json"
+      },
+      {
+        "name": "watch",
+        "description": "Check Lesson Review, Metaharness, Auth/quota, capacity/Cloudroom, Project Manager, and Git drift and emit deduplicated, auto-clearing alerts",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "domains", "flag": "--domains", "type": "string", "label": "Comma-separated watch domains" },
+          { "name": "dryRun", "flag": "--dry-run", "type": "boolean", "label": "Evaluate watch domains without sending alerts or mutating state" }
+        ]
       }
     ]
   },
@@ -228,6 +238,13 @@
       "command": "responder-reconcile --json",
       "placement": "per-node",
       "timeout_ms": 60000
+    },
+    {
+      "intent": "Monitor Lesson Review, Metaharness, auth/quota, capacity/Cloudroom, Project Manager, and Git drift with deduplicated auto-clearing alerts",
+      "schedule": "*/5 * * * *",
+      "command": "watch --json",
+      "placement": "selected-node",
+      "timeout_ms": 90000
     }
   ],
   "ui": {
@@ -305,11 +322,23 @@
   "reuse": {
     "commands": [
       "total-recall ssss status",
+      "total-recall auth status",
       "total-recall auth session",
       "total-recall auth secret",
+      "total-recall lessons status",
+      "total-recall meta-harness status",
+      "total-recall meta-harness quota",
+      "total-recall meta-harness active-sessions",
+      "total-recall meta-harness reviews",
+      "total-recall meta-harness usage-queue",
+      "total-recall meta-harness capacity-status",
       "total-recall meta-harness route",
       "total-recall meta-harness dispatch",
-      "total-recall meta-harness watch"
+      "total-recall meta-harness watch",
+      "total-recall system-monitor capacity",
+      "total-recall cloudroom status",
+      "total-recall project-manager status",
+      "total-recall git fleet"
     ],
     "owned": "Operator alert rules, delivery history, and multi-channel incident notification dispatch."
   },

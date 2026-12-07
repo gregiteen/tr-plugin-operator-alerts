@@ -26,6 +26,7 @@ const USAGE = `usage:
   total-recall alerts incident --id OPAQUE_ID [--json]  read exact safe details for one incident
   total-recall alerts review-incident --id OPAQUE_ID [--json]  mark an incident reviewed
   total-recall alerts telegram-replies [--json]  route authenticated decision replies
+  total-recall alerts watch [--domains LIST] [--dry-run] [--json]  check operational domains and emit deduplicated, auto-clearing alerts
   total-recall alerts push-key --server ORIGIN --credential AUTH_NAME [--json]
   total-recall alerts push-subscribe --server ORIGIN --credential AUTH_NAME [--json]  read subscription JSON from stdin
   total-recall alerts push-unsubscribe --server ORIGIN --credential AUTH_NAME --id ID [--json]`;
@@ -99,6 +100,19 @@ async function execute(argv = []) {
   if (sub === 'telegram-replies') {
     if (args.slice(1).some(arg => arg !== '--json')) throw new Error('Unexpected Telegram reply arguments');
     const result = await pollTelegramReplies();
+    console.log(JSON.stringify(result));
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
+  if (sub === 'watch') {
+    const options = args.slice(1);
+    if (options.some((arg, i) => !['--dry-run', '--json', '--domains'].includes(arg) && options[i - 1] !== '--domains')
+        || (options.includes('--domains') && !a.domains)) {
+      throw new Error('Use watch [--domains LIST] [--dry-run] [--json]');
+    }
+    const { runOperationalWatch } = await import('./watch.mjs');
+    const domains = a.domains ? a.domains.split(',').map(s => s.trim()).filter(Boolean) : undefined;
+    const result = await runOperationalWatch({ ...(domains ? { domains } : {}), dry: Boolean(a.dry) });
     console.log(JSON.stringify(result));
     if (!result.ok) process.exitCode = 1;
     return;

@@ -296,7 +296,7 @@ describe('operator-alerts manifest', () => {
     expect(typeof cli.run).toBe('function');
     expect(m.cli.subcommands.map((s) => s.name)).toEqual([
       'send', 'test', 'config', 'log', 'responder', 'responder-reconcile', 'responder-owner', 'status', 'acknowledge', 'incidents', 'incident', 'review-incident',
-      'push-key', 'push-subscribe', 'push-unsubscribe', 'telegram-replies',
+      'push-key', 'push-subscribe', 'push-unsubscribe', 'telegram-replies', 'watch',
     ]);
     expect(m.cli.subcommands.filter(s => s.sensitive_output).map(s => s.name)).toEqual(['send', 'test', 'config', 'log', 'responder-owner']);
     expect(m.cli.subcommands.find((s) => s.name === 'status')).toMatchObject({ effect: 'read', output: 'json' });

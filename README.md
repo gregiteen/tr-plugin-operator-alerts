@@ -98,6 +98,18 @@ total-recall alerts send --title T --message M --no-respond   # deliver only
 
 - A condition keeps one tracked response job. The cooldown applies after a verified resolution or an explicit block.
 - The Automations task checks terminal job receipts and recovers failed starts and expired dispatch leases. Capacity holds and active jobs keep their existing job IDs. Retries count toward the hourly admission limit. After three attempts, the responder records a block and sends one escalation.
+- Alert Responder dispatches Metaharness jobs at `priority: 'critical'` without pinning harnesses or models.
+
+## Operational watch
+
+`total-recall alerts watch [--domains LIST] [--dry-run] [--json]` reuses verified Total Recall plugins to monitor six operational domains and emit deduplicated, auto-clearing OS and Telegram alerts:
+
+- `lesson-review`: Lesson Review pauses, active holds, workspace fix holds, and sustained queue stalls or elevated failures.
+- `meta-harness`: Stalled active sessions, stalled or quota-blocked reviews, and recent non-archived `canRetry: false` dead-ends.
+- `auth-quota`: Exhausted routed harnesses, total routing pool exhaustion, unauthenticated installed harnesses, and degraded Auth configuration.
+- `capacity-cloudroom`: Sustained host capacity holds/saturation/low disk and sustained Cloudroom degradation.
+- `project-manager`: Sustained stuck campaigns, blocked/duplicate/invalid active projects, and narrowed campaign scopes.
+- `git-drift`: Abandoned worktrees, diverged branches, missing registered paths, and sustained unpushed/behind closeout drift.
 - The responder uses the registered project or linked plugin checkout on the local node or an enrolled repair node. An unresolved identity records a block before workspace grant. Capacity protection signals, configured `skip_sources`, and the responder's own alerts stay outside the response loop.
 - Exact-event recovery uses retained incident evidence and preserves the original event ID. `--dry-run` reads the current outcome without starting a job or changing response state.
 
