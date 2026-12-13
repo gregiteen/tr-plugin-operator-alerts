@@ -88,3 +88,14 @@ Build one bounded source context at the shared send boundary. Keep the public in
 The delivery boundary formats safe incident context once and applies channel-specific length and formatting. Telegram force-reply records reference the private incident. Verify a systemd producer against its running handler, active invocation, OnFailure relationship and service-configured source. Verify checkout producers against the registered source and observed working directory.
 
 The existing send command reads the systemd monitor environment when explicitly selected by a handler. It derives the invocation's event identity and journal reference once for all systemd producers.
+
+## December 13 UTC — bounded alert reservation identity
+
+Operator Alerts derives the decision mode from the original incident, validates the persisted scope against current configuration, and exports the token cap without private text. MetaHarness independently validates the bounded fields and fingerprints the token cap with a versioned schema. Legacy or conflicting evidence fails closed; inspection remains non-executable.
+
+
+The local reserved request builder reads one owner snapshot, revalidates current configuration and returns a bounded request with explicit permissions and the fixed response schema. It has no launch authority. The cross-plugin verifier accepts only the exact payload and does not expose the task in its receipt.
+
+## December 13 UTC — native local alert submission migration
+
+The responder checkpoints its deterministic ID and intake version before calling the native owner operation. MetaHarness independently rebuilds and validates the request, claims once, and transfers the bounded payload through the existing detached envelope. The accepted worker records the fingerprint in the job receipt; only matching evidence can be reused. No generic direct-dispatch or caller-declared authority path is introduced.

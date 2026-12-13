@@ -98,3 +98,11 @@ The production pressure alert entered the generic fallback and selected an unrel
 `sendNotification` is the shared CLI and native plugin entry. The incident ledger saves text and a link, while the responder rebuilds incident data separately. The scheduler's legacy ID and title nominate a task, and health/direct producers may only name a source. The linked source path, an enabled project registry entry and exact declared task are stronger evidence than a producer label. Installed package provenance identifies a plugin and its revision. Alone it does not prove a writable checkout. Legacy timestamps and incident identity are ledger evidence. A declared source and a safely recognized legacy task tuple are claims until independently matched. No producer receipt, originating process, release or error details can be recovered just from generic alert prose. A recorder hostname proves where it was ingested, and identifies the origin only for a local producer.
 
 Coordinator review confirmed that the original dispatch message reaches every adapter without the retained context. Telegram stores decision routing metadata separately from the incident. A source label can identify a candidate owner but cannot prove the producer originated there. Cloud systemd 257 exposes the inverse OnFailure association on the handler.
+
+## December 13 UTC — bounded alert reservation identity
+
+The persisted decision-reply token limit is present in the legacy dispatch request but absent from the native reservation descriptor and its fingerprint. The owner does not currently validate that decision_reply matches the incident or that the decision-specific turn/token limits survive reservation inspection. This is a source contract defect, not an observed live execution.
+
+## December 13 UTC — native local alert submission migration
+
+The responder still invokes retired direct dispatch after saving its deterministic attempt. The existing generic launch-reuse result alone cannot establish that a preexisting job belongs to the alert. A missing receipt after an uncertain launch must not trigger a new attempt.

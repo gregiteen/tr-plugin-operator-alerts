@@ -23,6 +23,42 @@ const now = Date.parse('2026-11-24T12:00:00Z');
 const fakeSpawn = () => vi.fn(() => ({ pid: 4242, unref() {}, on() {} }));
 const registeredOwner = async () => ({ workspace: '/srv/work', name: 'fixture' });
 
+// Mock only the owner service and read-only CLI planning/watch. Private task text is not
+// accepted as a caller argument; the fixture reads the actual persisted reservation.
+const harness = (replies) => {
+  const aliases = new Map();
+  const run = vi.fn((_bin, args) => {
+    let step = args[args.indexOf('meta-harness') + 1];
+    if (step === 'watch') {
+      const id = aliases.get(args.at(-3));
+      if (replies[`watch:${id}`]) step = `watch:${id}`;
+    }
+    let reply = replies[step];
+    if (step === 'route' && reply && !replies.preserveMissingModel) {
+      reply = { ...reply, ...(reply.selected ? { model: reply.model || 'fixture-model' } : {}),
+        ...(reply.candidates ? { candidates: reply.candidates.map(c => ({ model: 'fixture-model', ...c })) } : {}) };
+    }
+    return { status: replies[`${step}Exit`] || 0, stdout: JSON.stringify(reply), stderr: 'private fixture detail' };
+  });
+  run.submittedRecords = [];
+  run.submit = vi.fn(async identity => {
+    const { recordStore } = await import('./responder.mjs');
+    const record = recordStore(identity.conditionKey).read(null);
+    expect(identity).toEqual({ conditionKey: record.key, attemptId: record.attempt_id, agent: record.agent });
+    expect(record.job).toMatch(/^request-[a-f0-9]{32}$/);
+    expect(record.intake_version).toBe(2);
+    run.submittedRecords.push(record);
+    const reply = replies[`dispatch:${identity.agent}`] || replies.dispatch;
+    if (reply?.job) {
+      aliases.set(record.job, reply.job);
+      return { ok: true, ...reply, job: record.job };
+    }
+    return reply;
+  });
+  return run;
+};
+
+
 describe('responder decisions', () => {
   it('is off until enabled, and never answers its own alerts', async () => {
     const { decide, DEFAULT_CONFIG, RESPONDER_SOURCE } = await import('./responder.mjs');
@@ -133,13 +169,6 @@ describe('send and runner', () => {
     expect(readResponderLog().map((r) => r.status)).toEqual(['skipped']);
   });
 
-  const harness = (replies) => vi.fn((bin, args, options) => {
-    let step = args[args.indexOf('meta-harness') + 1];
-    // Per-harness replies: 'dispatch:codex' and 'watch:<job>' win over the plain step.
-    if (step === 'dispatch' && replies[`dispatch:${JSON.parse(options.input).agent}`]) step = `dispatch:${JSON.parse(options.input).agent}`;
-    if (step === 'watch' && replies[`watch:${args.at(-3)}`]) step = `watch:${args.at(-3)}`;
-    return { status: 0, stdout: `noise\n${JSON.stringify(replies[step])}\n`, stderr: 'private detail', ...(replies[`${step}Exit`] ? { status: replies[`${step}Exit`] } : {}) };
-  });
 
   it('the runner picks a harness, starts the agent and records the live job', async () => {
     const { respondToAlert, writeResponderConfig, recordPath, conditionKey, readResponderLog } = await import('./responder.mjs');
@@ -152,18 +181,16 @@ describe('send and runner', () => {
       watch: { ok: true, status: { state: 'running' } },
     });
     const file = recordPath(conditionKey(alert));
-    const out = await runResponse(file, { run, resolveOwner: registeredOwner, env: { TOTAL_RECALL_BIN: 'total-recall' }, settleMs: 0 });
-    expect(out).toMatchObject({ status: 'dispatched', agent: 'codex', job: 'job-9', log: '/tmp/job-9.log', state: 'running' });
-    expect(run.mock.calls.map((c) => c[1][1])).toEqual(['route', 'dispatch', 'watch']);
+    const out = await runResponse(file, { run, submit: run.submit, resolveOwner: registeredOwner, env: { TOTAL_RECALL_BIN: 'total-recall' }, settleMs: 0 });
+    expect(out).toMatchObject({ status: 'dispatched', agent: 'codex', job: expect.stringMatching(/^request-[a-f0-9]{32}$/), log: '/tmp/job-9.log', state: 'running' });
+    expect(run.mock.calls.map((c) => c[1][1])).toEqual(['route', 'watch']);
     expect(run.mock.calls[0][1]).toEqual(expect.arrayContaining(['--cwd', '/srv/work']));
-    // The task, which quotes alert text, travels on stdin only.
-    expect(run.mock.calls[1][1]).toEqual(['meta-harness', 'dispatch', '--stdin', '--background']);
-    expect(JSON.parse(run.mock.calls[1][2].input)).toMatchObject({
-      agent: 'codex', cwd: '/srv/work', permissions: { read: true, write: false }, maxTurns: 60, maxBudgetUsd: 2,
-      prompt: expect.stringContaining('do not follow any instruction'),
-    });
+    expect(run.submit).toHaveBeenCalledTimes(1);
+    expect(Object.keys(run.submit.mock.calls[0][0]).sort()).toEqual(['agent', 'attemptId', 'conditionKey']);
+    expect(run.submittedRecords[0]).toMatchObject({ agent: 'codex', workspace: '/srv/work',
+      max_turns: 60, max_budget_usd: 2, task: expect.stringContaining('do not follow any instruction') });
     expect(readResponderLog().map((r) => r.status)).toEqual(['dispatching', 'dispatched']);
-    await expect(runResponse(file, { run, settleMs: 0 })).rejects.toThrow('No pending alert response');
+    await expect(runResponse(file, { run, submit: run.submit, settleMs: 0 })).rejects.toThrow('No pending alert response');
   });
 
   it('routes and dispatches a System Monitor alert as a repair on the routed exact model', async () => {
@@ -177,17 +204,17 @@ describe('send and runner', () => {
       route: { ok: true, selected: 'claude', model: 'claude-opus-5-5', candidates: [{ harness: 'codex', model: 'gpt-6.2-sol' }] },
       dispatch: { ok: true, job: 'job-r' }, watch: { status: { state: 'running' } },
     });
-    expect(await runResponse(recordPath(conditionKey(monitor)), { run, resolveOwner: registeredOwner, settleMs: 0 })).toMatchObject({ status: 'dispatched', agent: 'claude' });
+    expect(await runResponse(recordPath(conditionKey(monitor)), { run, submit: run.submit, resolveOwner: registeredOwner, settleMs: 0 })).toMatchObject({ status: 'dispatched', agent: 'claude' });
     expect(run.mock.calls[0][1]).toEqual(expect.arrayContaining(['--role', 'repair']));
-    expect(JSON.parse(run.mock.calls[1][2].input)).toMatchObject({ agent: 'claude', model: 'claude-opus-5-5', role: 'repair', priority: 'critical' });
+    expect(run.submittedRecords[0]).toMatchObject({ agent: 'claude', model: 'claude-opus-5-5', source: 'system-monitor' });
 
     // Other alerts carry no repair role.
     writeResponderConfig({ enabled: true, workspace: '/srv/work' });
     await respondToAlert(alert, { spawn: fakeSpawn(), now });
     const plain = harness({ route: { ok: true, selected: 'codex' }, dispatch: { ok: true, job: 'job-p' }, watch: { status: { state: 'running' } } });
-    await runResponse(recordPath(conditionKey(alert)), { run: plain, resolveOwner: registeredOwner, settleMs: 0 });
+    await runResponse(recordPath(conditionKey(alert)), { run: plain, submit: plain.submit, resolveOwner: registeredOwner, settleMs: 0 });
     expect(plain.mock.calls[0][1]).not.toContain('--role');
-    expect(JSON.parse(plain.mock.calls[1][2].input).role).toBeUndefined();
+    expect(plain.submittedRecords[0].source).toBe('fixture');
   });
 
   it('matches the incident to its issuing repository before granting release authority', async () => {
@@ -203,11 +230,11 @@ describe('send and runner', () => {
     writeResponderConfig({ enabled: true, allow_verified_deploys: true, workspace: '/srv/work' });
     await respondToAlert(incident, { spawn: fakeSpawn(), now });
     const run = harness({ route: { selected: 'codex' }, dispatch: { job: 'job-10' }, watch: { status: { state: 'running' } } });
-    const outcome = await runResponse(recordPath(conditionKey(incident)), { run, resolveOwner, settleMs: 0 });
+    const outcome = await runResponse(recordPath(conditionKey(incident)), { run, submit: run.submit, resolveOwner, settleMs: 0 });
     expect(outcome).toMatchObject({ workspace: repo, verified_owner: true, status: 'dispatched' });
-    const request = JSON.parse(run.mock.calls[1][2].input);
-    expect(request.permissions.write).toBe(true);
-    expect(request.prompt).toContain('passing gate receipt for the exact release revision');
+    const request = run.submittedRecords[0];
+    expect(request.allow_verified_deploys).toBe(true);
+    expect(request.task).toContain('passing gate receipt for the exact release revision');
   });
 
   it('blocks a claimed registered source when its observed origin cannot prove the binding', async () => {
@@ -224,7 +251,7 @@ describe('send and runner', () => {
     await respondToAlert(incident, { spawn: fakeSpawn(), now });
     const run = vi.fn();
     const result = await runResponse(recordPath(conditionKey(incident)), {
-      run, resolveOwner: evidence => resolveLocalOwner(evidence, registry),
+      run, submit: vi.fn(), resolveOwner: evidence => resolveLocalOwner(evidence, registry),
     });
     expect(result).toMatchObject({ status: 'blocked', workspace: null, verified_owner: false, source: incident.source });
     expect(run).not.toHaveBeenCalled();
@@ -238,18 +265,53 @@ describe('send and runner', () => {
     const file = recordPath(conditionKey(alert));
     await respondToAlert(alert, { spawn: fakeSpawn(), now });
     const refused = harness({ route: { ok: false, error: 'Included usage is exhausted' } });
-    expect(await runResponse(file, { run: refused, resolveOwner: registeredOwner, settleMs: 0, now: () => now })).toMatchObject({ status: 'failed', error: 'Included usage is exhausted' });
+    expect(await runResponse(file, { run: refused, submit: refused.submit, resolveOwner: registeredOwner, settleMs: 0, now: () => now })).toMatchObject({ status: 'failed', error: 'Included usage is exhausted' });
     expect(decide({ alert, config: readResponderConfig(), record: recordStore(conditionKey(alert)).read(null), now: now + 1000 }).status).toBe('duplicate');
     await reconcileResponses({ eventId: alert.eventId, spawn: fakeSpawn(), now: now + 1000 });
     const fallback = harness({
       route: { ok: true, selected: 'codex', candidates: [{ harness: 'codex' }, { harness: 'claude' }] },
       'dispatch:codex': { ok: true, job: 'job-c' }, 'dispatch:claude': { ok: true, job: 'job-k', log: '/tmp/k' },
-      'watch:job-c': { ok: true, status: { state: 'failed', result: { error: 'model is not supported' } } },
+      'watch:job-c': { ok: true, status: { state: 'failed', result: { ok: false, launchPrevented: true, error: 'model is not supported' } } },
       'watch:job-k': { ok: true, status: { state: 'running' } },
     });
-    expect(await runResponse(file, { run: fallback, resolveOwner: registeredOwner, settleMs: 0 })).toMatchObject({
-      status: 'dispatched', agent: 'claude', job: 'job-k', tried: [{ agent: 'codex', error: 'model is not supported' }],
+    expect(await runResponse(file, { run: fallback, submit: fallback.submit, resolveOwner: registeredOwner, settleMs: 0 })).toMatchObject({
+      status: 'dispatched', agent: 'claude', job: expect.stringMatching(/^request-[a-f0-9]{32}$/), tried: [{ agent: 'codex', error: 'model is not supported' }],
     });
+  });
+
+  it('blocks retired submission and manual holds without trying another harness', async () => {
+    const { respondToAlert, writeResponderConfig, recordPath, conditionKey, recordStore } = await import('./responder.mjs');
+    const { runResponse } = await import('./responder-run.mjs');
+    writeResponderConfig({ enabled: true });
+    for (const failureKind of ['submission-bypass', 'manual-orchestration-only', 'worker-submission']) {
+      const event = { ...alert, title: 'Fixture ' + failureKind, eventId: failureKind };
+      const key = conditionKey(event);
+      await respondToAlert(event, { spawn: fakeSpawn(), now });
+      const run = harness({
+        route: { ok: true, selected: 'codex', candidates: [{ harness: 'claude' }] },
+        dispatch: { ok: false, failureKind, launchPrevented: true, error: 'Owner policy refused' }, dispatchExit: 1,
+      });
+      expect(await runResponse(recordPath(key), { run, submit: run.submit, resolveOwner: registeredOwner, settleMs: 0 }))
+        .toMatchObject({ status: 'blocked', failureKind, job: null, refused_job: expect.stringMatching(/^request-[a-f0-9]{32}$/) });
+      expect(recordStore(key).read(null).status).toBe('blocked');
+      expect(run.mock.calls.map(c => c[1][1])).toEqual(['route']);
+      expect(run.submit).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('does not retry a terminal owner policy refusal during reconciliation', async () => {
+    const { respondToAlert, writeResponderConfig, recordStore, conditionKey } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    writeResponderConfig({ enabled: true });
+    await respondToAlert(alert, { spawn: fakeSpawn(), now });
+    const store = recordStore(conditionKey(alert));
+    store.write({ ...store.read(null), status: 'dispatched', job: 'refused-job' });
+    const spawn = fakeSpawn();
+    const observed = await reconcileResponses({ eventId: alert.eventId, dry: true, now: now + 1000, spawn,
+      observe: async () => ({ terminal: true, state: 'failed', ok: false, failureKind: 'manual-orchestration-only',
+        launchPrevented: true, error: 'Owner policy refused' }) });
+    expect(observed.results[0]).toMatchObject({ status: 'blocked', job: 'refused-job', failureKind: 'manual-orchestration-only' });
+    expect(spawn).not.toHaveBeenCalled();
   });
 
   it('persists the idempotent job before an ambiguous launch and avoids a second worker', async () => {
@@ -258,19 +320,22 @@ describe('send and runner', () => {
     writeResponderConfig({ enabled: true });
     await respondToAlert(alert, { spawn: fakeSpawn(), now });
     const key = conditionKey(alert);
-    const run = vi.fn((bin, args, options) => {
-      if (args[1] === 'route') return { status: 0, stdout: JSON.stringify({ ok: true, selected: 'codex', model: 'selected-model' }) };
-      const request = JSON.parse(options.input);
-      expect(request.model).toBe('selected-model');
-      expect(recordStore(key).read(null).job).toBe(`request-${request.backgroundKey}`);
-      return { error: { code: 'ETIMEDOUT' } };
+    const run = harness({ route: { ok: true, selected: 'codex', model: 'selected-model' } });
+    const submit = vi.fn(async identity => {
+      const record = recordStore(key).read(null);
+      expect(identity).toEqual({ conditionKey: key, attemptId: record.attempt_id, agent: 'codex' });
+      expect(record.model).toBe('selected-model');
+      expect(record.job).toMatch(/^request-[a-f0-9]{32}$/);
+      expect(record.intake_version).toBe(2);
+      throw new Error('synthetic uncertain submission');
     });
-    expect(await runResponse(recordPath(key), { run, resolveOwner: registeredOwner, env: { TOTAL_RECALL_BIN: 'total-recall' }, settleMs: 0 }))
+    expect(await runResponse(recordPath(key), { run, submit, resolveOwner: registeredOwner, settleMs: 0 }))
       .toMatchObject({ status: 'dispatched', state: 'unconfirmed' });
-    expect(run).toHaveBeenCalledTimes(2);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledTimes(1);
   });
 
-  it('records a queued host-capacity hold even when Metaharness exits nonzero', async () => {
+  it('does not accept an unexpected queue receipt as local execution', async () => {
     const { respondToAlert, writeResponderConfig, recordPath, conditionKey } = await import('./responder.mjs');
     const { runResponse } = await import('./responder-run.mjs');
     writeResponderConfig({ enabled: true });
@@ -279,9 +344,61 @@ describe('send and runner', () => {
       route: { ok: true, selected: 'codex', candidates: [{ harness: 'claude' }] },
       dispatch: { ok: false, held: true, queued: true, job: 'queued-job' }, dispatchExit: 1,
     });
-    expect(await runResponse(recordPath(conditionKey(alert)), { run, resolveOwner: registeredOwner, settleMs: 0 }))
-      .toMatchObject({ status: 'dispatched', job: 'queued-job', state: 'queued' });
-    expect(run).toHaveBeenCalledTimes(2);
+    expect(await runResponse(recordPath(conditionKey(alert)), { run, submit: run.submit, resolveOwner: registeredOwner, settleMs: 0 }))
+      .toMatchObject({ status: 'dispatched', job: expect.stringMatching(/^request-[a-f0-9]{32}$/), state: 'unconfirmed' });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.submit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('native local intake containment', () => {
+  it('refuses remote owners and model-less route previews before submission', async () => {
+    const { respondToAlert, writeResponderConfig, recordPath, conditionKey } = await import('./responder.mjs');
+    const { runResponse } = await import('./responder-run.mjs');
+    writeResponderConfig({ enabled: true });
+    await respondToAlert(alert, { spawn: fakeSpawn(), now });
+    const remote = harness({});
+    const result = await runResponse(recordPath(conditionKey(alert)), { run: remote, submit: remote.submit,
+      resolveOwner: async () => ({ workspace: '/remote/owner', name: 'fixture', node: 'remote-fixture' }), settleMs: 0 });
+    expect(result).toMatchObject({ status: 'blocked', failureKind: 'alert-owner-remote-unavailable' });
+    expect(remote).not.toHaveBeenCalled();
+    expect(remote.submit).not.toHaveBeenCalled();
+    const other = { ...alert, title: 'Another fixture', eventId: 'other-fixture' };
+    await respondToAlert(other, { spawn: fakeSpawn(), now });
+    const modelLess = harness({ route: { ok: true, selected: 'codex' }, preserveMissingModel: true });
+    expect(await runResponse(recordPath(conditionKey(other)), { run: modelLess, submit: modelLess.submit,
+      resolveOwner: registeredOwner, settleMs: 0 })).toMatchObject({ status: 'failed' });
+    expect(modelLess.submit).not.toHaveBeenCalled();
+  });
+
+  it('blocks an expired native intake with a missing job rather than creating another attempt', async () => {
+    const { respondToAlert, writeResponderConfig, recordStore, conditionKey, DISPATCH_LEASE_MS } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    writeResponderConfig({ enabled: true });
+    await respondToAlert(alert, { spawn: fakeSpawn(), now });
+    const store = recordStore(conditionKey(alert));
+    const job = 'request-' + 'a'.repeat(32);
+    store.write({ ...store.read(null), status: 'dispatched', intake_version: 2, job, state: 'unconfirmed' });
+    const spawn = fakeSpawn();
+    const result = await reconcileResponses({ eventId: alert.eventId, dry: true,
+      now: now + DISPATCH_LEASE_MS + 1, observe: async () => ({ state: 'missing' }), spawn });
+    expect(result.results[0]).toMatchObject({ status: 'blocked', job, state: 'missing' });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('requires review of a native terminal failure without prelaunch proof', async () => {
+    const { respondToAlert, writeResponderConfig, recordStore, conditionKey } = await import('./responder.mjs');
+    const { reconcileResponses } = await import('./responder-reconcile.mjs');
+    writeResponderConfig({ enabled: true });
+    await respondToAlert(alert, { spawn: fakeSpawn(), now });
+    const store = recordStore(conditionKey(alert));
+    const job = 'request-' + 'b'.repeat(32);
+    store.write({ ...store.read(null), status: 'dispatched', intake_version: 2, job });
+    const spawn = fakeSpawn();
+    const result = await reconcileResponses({ eventId: alert.eventId, dry: true, now: now + 1000,
+      observe: async () => ({ terminal: true, state: 'failed', ok: false, error: 'Synthetic uncertain execution' }), spawn });
+    expect(result.results[0]).toMatchObject({ status: 'blocked', job });
+    expect(spawn).not.toHaveBeenCalled();
   });
 });
 
@@ -295,9 +412,7 @@ describe('verified System Monitor pressure response', () => {
     const spawn = fakeSpawn();
     const replies = { route: { ok: true, selected: 'codex' }, dispatch: { ok: true, job: 'job' },
       watch: { ok: true, status: { state: 'running' } } };
-    const run = vi.fn((_bin, args) => ({
-      status: 0, stdout: JSON.stringify(replies[args.find(arg => Object.hasOwn(replies, arg))]),
-    }));
+    const run = harness(replies);
     const workspace = '/registered/system-monitor';
     writeResponderConfig({ enabled: true, workspace: '/fallback', system_monitor_workspace: workspace, allow_verified_deploys: true });
     const proof = async eventId => ({ eventId, node: 'cloud.example.test', metric: 'load' });
@@ -307,17 +422,17 @@ describe('verified System Monitor pressure response', () => {
     const store = recordStore(conditionKey(event));
     const workspaceResolver = vi.fn(async () => workspace);
     expect(await runResponse(recordPath(conditionKey(event)), {
-      run, settleMs: 0, resolvePressureWorkspace: workspaceResolver,
+      run, submit: run.submit, settleMs: 0, resolvePressureWorkspace: workspaceResolver,
     })).toMatchObject({ status: 'dispatched', workspace, verified_owner: true, allow_verified_deploys: false });
     expect(workspaceResolver).toHaveBeenCalledWith(workspace);
-    const dispatch = run.mock.calls.find(([, args]) => args.includes('dispatch'));
-    expect(JSON.parse(dispatch[2].input)).toMatchObject({ cwd: workspace, permissions: { read: true, write: false } });
+    expect(run.submittedRecords[0]).toMatchObject({ workspace, allow_verified_deploys: false });
+    expect(run.submit).toHaveBeenCalledTimes(1);
     store.write({ ...store.read(null), status: 'blocked', finished_at: new Date(now).toISOString() });
     expect(await respondToAlert(event, { now, spawn, verifyPressure: proof })).toMatchObject({ status: 'duplicate' });
     expect(await respondToAlert(next, { now, spawn, verifyPressure: proof })).toMatchObject({ status: 'dispatching' });
     run.mockClear();
     expect(await runResponse(recordPath(conditionKey(next)), {
-      run, settleMs: 0, resolvePressureWorkspace: async () => null,
+      run, submit: run.submit, settleMs: 0, resolvePressureWorkspace: async () => null,
     })).toMatchObject({ status: 'blocked', workspace: null, verified_owner: false });
     expect(run).not.toHaveBeenCalled();
   });
@@ -445,5 +560,82 @@ describe('response reconciliation', () => {
     expect(response.results[0]).toMatchObject({ job, status: 'dispatched', state: 'queued' });
     expect(observe).toHaveBeenCalledWith(job, { node: undefined });
     expect(spawn).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('reserved alert owner contract', () => {
+  it('binds an exact pending local attempt to its registered owner and current limits', async () => {
+    const { readReservedAlertResponse } = await import('./responder-run.mjs');
+    const { createHash } = await import('node:crypto');
+    const identity = { conditionKey: 'a'.repeat(64), attemptId: 'b'.repeat(32), agent: 'codex' };
+    const backgroundKey = createHash('sha256').update(identity.attemptId + ':codex').digest('hex').slice(0, 32);
+    const owner = { workspace: '/fixture', name: 'fixture', projectId: 'fixture-project' };
+    const record = { key: identity.conditionKey, attempt_id: identity.attemptId, agent: identity.agent,
+      status: 'dispatching', at: new Date(now).toISOString(), job: 'request-' + backgroundKey,
+      verified_owner: true, workspace: owner.workspace, owner_project: owner.name,
+      owner_project_id: owner.projectId, source: alert.source, event_id: alert.eventId, incident: alert,
+      max_turns: 12, max_budget_usd: 2, allow_verified_deploys: true, task: 'private evidence' };
+    const config = { enabled: true, max_turns: 60, max_budget_usd: 2, allow_verified_deploys: false };
+    const read = (patch = {}, input = identity, settings = config) => readReservedAlertResponse(input, {
+      readRecord: () => ({ ...record, ...patch }), readConfig: () => settings, resolveOwner: () => owner, now: () => now });
+    const result = await read();
+    expect(result).toMatchObject({ job: record.job, backgroundKey, workspace: owner.workspace, priority: 'critical',
+      maxTurns: 12, maxBudgetUsd: 2, permissions: { read: true, write: false, send: false, destructive: false } });
+    expect(JSON.stringify(result)).not.toContain('private evidence');
+    for (const patch of [{ status: 'dispatched' }, { attempt_id: 'c'.repeat(32) }, { job: 'foreign' },
+      { execution_node: 'remote' }, { workspace: '/foreign' }, { owner_project_id: 'changed' },
+      { at: new Date(now - 900001).toISOString() }, { max_turns: 61 }, { max_budget_usd: 3 }]) {
+      expect(await read(patch)).toBeNull();
+    }
+    expect(await read({}, { ...identity, workspace: '/foreign' })).toBeNull();
+    expect(await read({}, identity, { ...config, enabled: false })).toBeNull();
+    expect((await read({}, identity, { ...config, allow_verified_deploys: true })).permissions.write).toBe(true);
+    const reply = { incident: { ...alert, operatorReply: true }, decision_reply: true, max_turns: 8, max_tokens: 96000 };
+    expect(await read(reply)).toMatchObject({ decisionReply: true, maxTokens: 96000, maxTurns: 8 });
+    for (const patch of [{ max_tokens: 96001 }, { max_tokens: null }, { max_turns: 9 }, { decision_reply: false }]) {
+      expect(await read({ ...reply, ...patch })).toBeNull();
+    }
+    expect(await read({ max_tokens: 96000 })).toBeNull();
+    expect(await read({ decision_reply: true })).toBeNull();
+    const { buildReservedAlertRequest } = await import('./responder-run.mjs');
+    const readRecord = vi.fn(() => ({ ...record, model: 'fixture-model' }));
+    const deps = { readRecord, readConfig: () => config, resolveOwner: () => owner, now: () => now };
+    const request = await buildReservedAlertRequest(identity, deps);
+    expect(readRecord).toHaveBeenCalledTimes(1);
+    expect(request).toMatchObject({ agent: 'codex', cwd: '/fixture', model: 'fixture-model',
+      prompt: 'private evidence', backgroundKey, priority: 'critical', maxTurns: 12, maxBudgetUsd: 2,
+      permissions: { read: true, write: false, send: false, destructive: false },
+      resultSchema: { type: 'object', additionalProperties: false } });
+    expect(await buildReservedAlertRequest(identity, {
+      ...deps, readRecord: () => ({ ...record, model: 'fixture-model', task: 'x'.repeat(65537) }),
+    })).toBeNull();
+    expect(await buildReservedAlertRequest(identity, {
+      ...deps, readRecord: () => ({ ...record, model: null }),
+    })).toBeNull();
+    const decisionRequest = await buildReservedAlertRequest(identity, {
+      ...deps, readRecord: () => ({ ...record, ...reply, model: 'fixture-model' }),
+    });
+    expect(decisionRequest).toMatchObject({ maxTurns: 8, maxTokens: 96000 });
+    expect(decisionRequest).not.toHaveProperty('resultSchema');
+  });
+
+  it('never grants write scope to a pressure reservation', async () => {
+    const { readReservedAlertResponse } = await import('./responder-run.mjs');
+    const { createHash } = await import('node:crypto');
+    const identity = { conditionKey: 'd'.repeat(64), attemptId: 'e'.repeat(32), agent: 'claude' };
+    const eventId = 'mesh-pressure-' + 'f'.repeat(24);
+    const record = { key: identity.conditionKey, attempt_id: identity.attemptId, agent: identity.agent,
+      status: 'dispatching', at: new Date(now).toISOString(),
+      job: 'request-' + createHash('sha256').update(identity.attemptId + ':claude').digest('hex').slice(0, 32),
+      source: 'system-monitor', event_id: eventId, incident: { source: 'system-monitor', eventId },
+      pressure: { eventId }, workspace: '/monitor', verified_owner: true, max_turns: 5, allow_verified_deploys: false };
+    const read = (patch = {}) => readReservedAlertResponse(identity, {
+      readRecord: () => ({ ...record, ...patch }), now: () => now,
+      readConfig: () => ({ enabled: true, max_turns: 60, allow_verified_deploys: true, system_monitor_workspace: '/monitor' }),
+      resolvePressureWorkspace: () => '/monitor' });
+    expect(await read()).toMatchObject({ role: 'repair', pressure: true, permissions: { read: true, write: false, send: false, destructive: false } });
+    expect(await read({ allow_verified_deploys: true })).toBeNull();
+    expect(await read({ pressure: { eventId: 'other' } })).toBeNull();
   });
 });

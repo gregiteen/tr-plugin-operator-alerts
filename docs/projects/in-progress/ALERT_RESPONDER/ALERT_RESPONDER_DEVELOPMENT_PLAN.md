@@ -75,3 +75,11 @@ Validate pressure evidence and owner binding, test repeat and fresh episodes, ru
 3. Check local and peer ownership, scheduled and health producers, minimal legacy and non-repair callers, and Jobs OnFailure identity. Run focused and configured Mac mini gates. Verify the serving plugin and the real cloud timer and critical repair receipt.
 
 Exercise the real adapter serialization with redacted enriched content and a preserved deep link. Check authenticated Telegram replies recover the original private incident. Check that a known source label from a mismatched origin cannot reach the Metaharness workspace grant.
+
+## December 13 UTC — bounded alert reservation identity
+
+Add source and synthetic tests for decision-reply limits, unexpected mode changes, token-cap fingerprint conflicts, and legacy binding refusal. Keep the actual launch migration and installed acceptance separate.
+
+## December 13 UTC — native local alert submission migration
+
+Migrate the local responder and its reconciliation rules, verify the native owner service and caller fixtures, and document the explicit remote and installed acceptance gaps. Do not activate or deploy the candidate.

@@ -114,3 +114,22 @@ Installed 1.1.4 on the MacBook Pro and cloud node. Both copies matched the Mac m
 - 2026-12-05T14:55Z | Codex | Checked installed source context with the original mail invocation, an actual prior scheduled alert and an existing health episode, without delivering another notification. | The cloud CLI derived `systemd:mail:jsn-mail-poll.service:c422f20bc8df4ea9b5d4da211b68a822` and its journal reference. It refused to treat a shell as an authenticated systemd handler. The scheduled input proved the declared operation and first failure slot, with no verified retained run at the time of the preview. The health input resolved the installed plugin at 1.8.5. Its producer invocation and runtime failure details were absent in the sparse send. The integrated adapter fixture verified enriched Telegram delivery, redaction, deep links and authenticated receipt recovery. The cloud resolved the Portfolio Git root on the mini across Mesh, and an unknown identity returned no workspace. No new repair job was started by these checks. |
 - 2026-12-06T02:07:48Z — Codex updated the five project documents. Recorded the timeout with child exit 0 and the later successful idle slot. No live alert or reply was sent during planning.
 - 2026-12-06T02:11:39Z — Codex. Linked the Mini and cloud responder logs to the installed source verifier and the producer's record ordering. Recorded why repeated alerts can remain blocked.
+
+## December 13 UTC — bounded alert reservation identity
+
+- [x] Validate bounded decision-reply reservation identity and versioned binding in isolated source tests.
+- [ ] Verify actual intake/worker integration and installed acceptance.
+
+Action log (December 13 UTC): preserved the decision-reply token ceiling and eight-turn limit in the native owner descriptor and schema-v2 binding. Mismatched incident modes, malformed token limits, invalid budgets and legacy bindings fail closed; prior evidence is retained. Operator Alerts 2/2 focused and MetaHarness 6/6 focused passed (PID 12977). Both diff checks passed. These are inspection-only contracts; no live job or deployment. Existing concurrent changes preserved.
+
+Full responder regression: 28/28 passed, zero failures, exit 0 (PID 13055); includes the two previously reported owner tests. MetaHarness focused binding suite: 6/6. No full MetaHarness release gate on the new revision yet.
+
+
+Exact-request source verification (December 13 UTC): MetaHarness checks the complete local payload against current owner evidence, including the bounded task digest, exact model, workspace, permission booleans, fixed response schema and limits. Operator Alerts builds the matching request from one persisted snapshot and current owner configuration. Focused MetaHarness 8/8 passed (PID 14037); owner 2/2 passed (PID 14367); direct synthetic cross-plugin probe accepted 2 exact requests and refused 4 tampered requests (PID 14556). No live task, queue mutation, remote execution or activation. The helper does not enter an execution scope. Actual replacement of legacy dispatch and detached consumption remain open.
+
+## December 13 UTC — native local alert submission migration
+
+- [x] Migrate the local responder to the verified native intake and test receipt reconciliation (synthetic source verification).
+- [ ] Complete installed detached-worker acceptance and the remote destination contract.
+
+Action log (December 13 UTC): replaced the local responder retired direct-dispatch call with the native jobs-service owner operation, passing identity only. MetaHarness rebuilds the bounded request, verifies current owner evidence and consumes a one-time claim in the existing detached-worker boundary. Exact receipt fingerprint is required for reuse. Uncertain native submissions retain the original ID; missing or postlaunch-uncertain receipts are held for review rather than replayed. Remote owners explicitly refuse until destination verification is implemented. Local execution is included-plan-only, no generic offload/queue replay; automatic write closeout is disabled for this path. Source tests: 46/46 MetaHarness admission/owner regressions and one cross-plugin fixture passed (PID 20318); 31/31 Operator Alerts responder tests passed (PID 19920). The cross-plugin fixture used the real owner builder and native store with an injected launch; actual detached provider execution and installed acceptance are not established. No production launch, activation or deployment.

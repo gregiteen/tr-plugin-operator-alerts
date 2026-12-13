@@ -70,3 +70,11 @@ Route a verified System Monitor pressure episode to its registered owner checkou
 Preserve structured source, origin and operation information and bounded failure evidence or a receipt in every incident, including informational delivery. Keep operator output and links safe. Recover provable context for legacy callers with sparse inputs. Only a registered and verified owner on an enrolled node can receive write-capable repair. Keep unresolved identity explicit, preserve the existing incident and response ledgers, and keep automatic responses at critical priority.
 
 Operator channel delivery includes available source, operation, short redacted failure facts and an incident link or reference within the channel budget. Preserve the original links and authenticated reply correlation. Require trusted origin binding as well as an owner on the repair node before granting write access.
+
+## December 13 UTC — bounded alert reservation identity
+
+Preserve the decision-reply response mode, eight-turn ceiling and bounded 96,000-token cap in the owner descriptor and immutable binding. Reject inconsistent incident mode, malformed or unexpected token limits, and invalid reservation fields before persistence. Existing v1 evidence must not be treated as v2 evidence or overwritten automatically.
+
+## December 13 UTC — native local alert submission migration
+
+Replace the retired local submission with the native jobs-service owner API. Pass only the exact incident/attempt/harness identity; resolve task and controls from the owner record. Require an exact selected model, reject remote owners until destination verification exists, match the job receipt to the claim fingerprint, and hold uncertain launches for review. Preserve manual-only mode, local included usage and retained write review.
