@@ -183,7 +183,7 @@ describe('send and runner', () => {
     const file = recordPath(conditionKey(alert));
     const out = await runResponse(file, { run, submit: run.submit, resolveOwner: registeredOwner, env: { TOTAL_RECALL_BIN: 'total-recall' }, settleMs: 0 });
     expect(out).toMatchObject({ status: 'dispatched', agent: 'codex', job: expect.stringMatching(/^request-[a-f0-9]{32}$/), log: '/tmp/job-9.log', state: 'running' });
-    expect(run.mock.calls.map((c) => c[1][1])).toEqual(['route', 'watch']);
+    expect(run.mock.calls.map((c) => c[1][c[1].indexOf('meta-harness') + 1])).toEqual(['route', 'watch']);
     expect(run.mock.calls[0][1]).toEqual(expect.arrayContaining(['--cwd', '/srv/work']));
     expect(run.submit).toHaveBeenCalledTimes(1);
     expect(Object.keys(run.submit.mock.calls[0][0]).sort()).toEqual(['agent', 'attemptId', 'conditionKey']);
@@ -294,7 +294,7 @@ describe('send and runner', () => {
       expect(await runResponse(recordPath(key), { run, submit: run.submit, resolveOwner: registeredOwner, settleMs: 0 }))
         .toMatchObject({ status: 'blocked', failureKind, job: null, refused_job: expect.stringMatching(/^request-[a-f0-9]{32}$/) });
       expect(recordStore(key).read(null).status).toBe('blocked');
-      expect(run.mock.calls.map(c => c[1][1])).toEqual(['route']);
+      expect(run.mock.calls.map(c => c[1][c[1].indexOf('meta-harness') + 1])).toEqual(['route']);
       expect(run.submit).toHaveBeenCalledTimes(1);
     }
   });
