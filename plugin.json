@@ -310,6 +310,7 @@
         "description": "Check Lesson Review, Metaharness, Auth/quota, capacity/Cloudroom, Project Manager, and Git drift and emit deduplicated, auto-clearing alerts",
         "effect": "write",
         "output": "json",
+        "timeout_ms": 120000,
         "args": [
           {
             "name": "domains",

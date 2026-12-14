@@ -161,7 +161,7 @@ describe('operational watch parsers and evaluators', () => {
     expect(res.map(c => c.key)).toEqual(['capacity:host-pressure', 'cloudroom:unhealthy']);
     expect(res[0].sustainedRequired).toBe(2);
     expect(res[0].respond).toBe(false);
-    expect(res[1].sustainedRequired).toBe(2);
+    expect(res[1].sustainedRequired).toBe(1);
     expect(res[1].respond).toBe(true);
   });
 
@@ -226,7 +226,22 @@ describe('operational watch deduplication, auto-clearing, and responder safety',
     let cloudroomOk = false;
     const exec = vi.fn(async args => {
       const cmd = args.join(' ');
-      if (cmd === 'meta-harness capacity-status --json') return { exitCode: 0, json: { verdict: 'admit', saturated: false, loadPerCore: 0.4, limits: { maxLoadPerCore: 2 } } };
+      if (cmd === 'meta-harness capacity-status --all --json') {
+        return {
+          exitCode: 0,
+          json: {
+            ok: true,
+            nodes: [{
+              node: 'local',
+              self: true,
+              capacity: { verdict: 'admit', saturated: false, loadPerCore: 0.4, limits: { maxLoadPerCore: 2 } },
+            }],
+          },
+        };
+      }
+      if (cmd === 'meta-harness capacity-status --cloudroom --json') {
+        return { exitCode: 0, json: { ok: true, eligiblePairs: 2, accounts: [{ harness: 'codex', state: 'connected' }] } };
+      }
       if (cmd === 'system-monitor capacity --json') return { exitCode: 0, json: { sample: { loadPerCore: 0.4, diskFree: 50 * 1024 ** 3 } } };
       if (cmd === 'cloudroom status --json') {
         return cloudroomOk
@@ -236,24 +251,24 @@ describe('operational watch deduplication, auto-clearing, and responder safety',
       throw new Error(`Unexpected command ${cmd}`);
     });
 
-    // Pass 1: first Cloudroom failure -> pending (not alerted yet)
+    // Pass 1: Cloudroom failure alerts immediately on OS + Telegram with respond:true
     const r1 = await runOperationalWatch({
       domains: ['capacity-cloudroom'], now: 1_000, exec, send, review, stateStore: store, notifyConfig,
     });
     expect(r1.ok).toBe(true);
-    expect(r1.actions).toEqual([expect.objectContaining({ key: 'cloudroom:unhealthy', action: 'pending', consecutiveHits: 1 })]);
-    expect(sent).toHaveLength(0);
-
-    // Pass 2: second consecutive failure -> alerted on OS + Telegram with respond:true
-    const r2 = await runOperationalWatch({
-      domains: ['capacity-cloudroom'], now: 2_000, exec, send, review, stateStore: store, notifyConfig,
-    });
-    expect(r2.actions).toEqual([expect.objectContaining({
+    expect(r1.actions).toEqual([expect.objectContaining({
       key: 'cloudroom:unhealthy', action: 'alerted', eventId: watchEventId('cloudroom:unhealthy', 1), respond: true, channels: ['os', 'telegram'],
     })]);
     expect(sent).toHaveLength(1);
     expect(sent[0].channels).toEqual(['os', 'telegram']);
     expect(sent[0].respond).toBe(true);
+
+    // Pass 2: still unhealthy -> deduplicated (no second send)
+    const r2 = await runOperationalWatch({
+      domains: ['capacity-cloudroom'], now: 2_000, exec, send, review, stateStore: store, notifyConfig,
+    });
+    expect(r2.actions).toEqual([expect.objectContaining({ key: 'cloudroom:unhealthy', action: 'deduplicated', consecutiveHits: 2 })]);
+    expect(sent).toHaveLength(1);
 
     // Pass 3: still unhealthy -> deduplicated (no second send)
     const r3 = await runOperationalWatch({
@@ -277,11 +292,10 @@ describe('operational watch deduplication, auto-clearing, and responder safety',
     expect(reviewed).toEqual(['a'.repeat(64)]);
     expect(r4.activeCount).toBe(0);
 
-    // Pass 5 + 6: recurs -> new episode ep2 alerts fresh
+    // Pass 5: recurs -> new episode ep2 alerts immediately
     cloudroomOk = false;
-    await runOperationalWatch({ domains: ['capacity-cloudroom'], now: 5_000, exec, send, review, stateStore: store, notifyConfig });
-    const r6 = await runOperationalWatch({ domains: ['capacity-cloudroom'], now: 6_000, exec, send, review, stateStore: store, notifyConfig });
-    expect(r6.actions).toEqual([expect.objectContaining({
+    const r5 = await runOperationalWatch({ domains: ['capacity-cloudroom'], now: 5_000, exec, send, review, stateStore: store, notifyConfig });
+    expect(r5.actions).toEqual([expect.objectContaining({
       key: 'cloudroom:unhealthy', action: 'alerted', eventId: watchEventId('cloudroom:unhealthy', 2),
     })]);
     expect(sent).toHaveLength(3);
