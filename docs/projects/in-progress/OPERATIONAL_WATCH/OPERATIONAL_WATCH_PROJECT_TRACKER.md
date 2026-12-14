@@ -41,3 +41,32 @@
 | 2026-12-07T10:28:06Z | Antigravity | Implemented `watch.mjs`, wired `cli.mjs` (`alerts watch`), `plugin.json` (subcommand, `*/5 * * * *` task, `reuse.commands`), `package.json`, `responder.mjs` (watch self-loop guard), `ui/chunks/watch.md`, `skills/operator-alerts/SKILL.md`, `README.md`, `watch.spec.mjs`, and `alerts.spec.mjs`. Ran both configured Mac mini gates and live dry-run CLI probes. | `total-recall code-quality plugin-check --json`: `{"ok":true,"errors":[],"warnings":[]}` (exit 0). `npm run test`: 5 files, 78/78 tests passed (exit 0). `total-recall code-quality run --tier full --json` returned exit 3 due to active unrelated machine-wide lock (PID 34348, started 10:12:15Z). Live dry-runs (`lesson-review,capacity-cloudroom` and `meta-harness,auth-quota,project-manager`) exited 0 with OS+Telegram channel resolution and zero live sends. Commit/landing/release deferred to harness/operator per worktree boundary. | `watch.mjs`, `watch.spec.mjs`, `cli.mjs`, `plugin.json`, `alerts.spec.mjs` |
 | 2026-12-07T10:45:45Z | Antigravity | Continued branch `meta-harness/route-mxd3t1aw-32573ab4-1-agy`, ran official `total-recall code-quality run --tier full --json` (runId `17715397-f5d2-480e-8fe5-ede05d904c36`, exit 0), audited runtime Alert Responder integration, and fixed two defects: (1) added unforgeable in-process `WATCH_ORIGIN` symbol in `notify-core.mjs` so `watch.mjs` alerts bind `origin: { verified: true, binding: 'operational-watch', source }` without exposing any CLI spoof vector, preventing `responder-run.mjs` from blocking watch-triggered repairs; (2) set `sourceContext.operation = condition.key` so distinct watch conditions for the same owner never collide in `responder.mjs` `conditionKey()`; (3) parallelized domain probes with `probeTimeoutMs: 90000` and `plugin.json` `timeout_ms: 120000`; added regression test in `watch.spec.mjs`. | Full Mac mini gates passed: `code-quality run --tier full --json` run `17715397-f5d2-480e-8fe5-ede05d904c36` (exit 0), final-revision `plugin-check` (`{"ok":true,"errors":[],"warnings":[]}`, exit 0), `npm run test` (5 files, 79/79 tests passed, exit 0), and live 6-domain `runOperationalWatch({ dry: true })` (all 6 domains `ok: true`, channels `["os","telegram"]`). Landing and release/deploy remain owned by Metaharness/operator outside this isolated worktree. | `notify-core.mjs`, `watch.mjs`, `watch.spec.mjs`, `plugin.json`, `OPERATIONAL_WATCH_ARCHITECTURE.md` |
 | 2026-12-07T11:06:26Z | Antigravity | Recorded fresh clean-source full gate receipt on post-fix commit `167f05e364c7c1550593f9383d7b88f2636673cd` and bumped release version to `1.1.15` in `package.json`, `package-lock.json`, and `plugin.json` for landing and Mac mini deployment. | `total-recall code-quality run --tier full --json` passed (`runId: dfdeddf6-b1ea-4ee1-a488-a3c9ccc2e8ca`, `cleanSource: true`, 2/2 gates, 0 blocking findings, exit 0). | `package.json`, `package-lock.json`, `plugin.json` |
+
+
+## Consolidated Open Tasks (Merged 2026-12-13)
+
+> Merged from archived sibling folders in `docs/projects/archived/consolidated-2026-12-13/` to enforce one active project per repository without losing open tasks.
+
+### From `ALERT_RESPONDER` (13 open)
+- [ ] **Telegram reply runner.** Preserve the verified recovery and check timeout-after-output handling without replaying operator replies.
+- [ ] **Verified scheduled repair dispatch.** Coordinate durable provenance with Automations, retry only still-open and verifiable blocked incidents, and prove a real repair job reaches a terminal result once.
+- [ ] total-recall core: daemon PATH order (git update alert). Source fixed and tested in the checkout, uncommitted; the daemon runs the installed package, so the alert continues until a release is installed
+- [ ] automations: `dream --all-brains` timeout. Diagnosed: 71 brains need about 23 minutes against the 600 s runner limit; has failed every night since 2026-11-21. Needs a time budget and rotating cursor in core `src/cli/dream.mjs`
+- [ ] skill-manager: missing `plugins/collab` root. Diagnosed: stale root in `optimizer_config.roots`; `validateConfig` aborts on a missing root (`cli.mjs:23`). Handed to the responder as its first real alert (job mwv86jef-40f66512)
+- [ ] Restore the failure handoff, verify project ownership and preserve bounded dispatch.
+- [ ] Verify gated release instructions and document the installed release status.
+- [ ] Run the full owner gates and hand the isolated diff to Metaharness.
+- [ ] Verify terminal remediation. The exact OpenWiki, AI Models, Hermes and portfolio publisher incidents now have durable Metaharness jobs. As of 19:20 UTC the four jobs still report a capacity hold. The calendar response is pending retry under the hourly admission limit.
+- [ ] Verify source context and reject unowned repair before Metaharness dispatch.
+- [ ] Verify the shared runtime on actual producer paths, including Jobs, and record exact live receipts.
+- [ ] Verify actual intake/worker integration and installed acceptance.
+- [ ] Complete installed detached-worker acceptance and the remote destination contract.
+
+### From `OPERATOR_ALERTS_CARD` (5 open)
+- [ ] Await operator authorization for git push and npm package publication
+- [ ] Resolve current high-priority owner findings. Fix false acceptance and `alerts test`/log behavior, align config effects and supported routes, and make a durable dispatch/reconciliation path. Cover malformed 200s, empty config, unsupported channels, concurrent dispatch and process interruption.
+- [ ] Verify exact source/package identity and the installed CLI. Verify clean installed CLI/card parity and separately authorized live channel acceptance and recipient delivery. Keep provider request IDs, event keys and redacted evidence so retries and restore are reviewable.
+- [ ] Run final owner gates and the plugin contract validator. Attach actual results, separately record provider or device receipts where applicable, and verify card commands and empty/error states against the same installed operations.
+- [ ] Parent verification. Observe the body click for the existing native fixture and record the exact destination.
+
+| 2026-12-14T04:51:58.779Z | Antigravity | Thoughtfully merged 18 open task(s) from archived sibling project folders into OPERATIONAL_WATCH | Verified zero open tasks lost during one-project-per-repo consolidation |
