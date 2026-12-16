@@ -70,3 +70,5 @@
 - [ ] Parent verification. Observe the body click for the existing native fixture and record the exact destination.
 
 | 2026-12-14T04:51:58.779Z | Antigravity | Thoughtfully merged 18 open task(s) from archived sibling project folders into OPERATIONAL_WATCH | Verified zero open tasks lost during one-project-per-repo consolidation |
+- 2026-12-16T03:51:20.740Z — ChatGPT: Align owner release identity for Core SSSS 0.16.0 dependency cohort (86/86 passed; release pending; no standalone plugin publication or deployment.)
+- 2026-12-16T04:48:15.548Z — ChatGPT: Verify SSSS 0.17.0 release candidate (Isolated suite, zero failures; commit and publication pending.)
