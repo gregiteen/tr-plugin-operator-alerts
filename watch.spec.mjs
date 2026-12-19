@@ -419,3 +419,78 @@ describe('operational watch deduplication, auto-clearing, and responder safety',
 function sentCount(fn) {
   return fn.mock.calls.length;
 }
+
+it('opt-in Wi-Fi coverage uses owner deduplication and never clears on unknown evidence', async () => {
+  expect(WATCH_DOMAINS).not.toContain('wifi');
+  const store = memoryStore();
+  const send = vi.fn(async opts => opts.channels.map(channel => ({ channel, status: 'accepted', event_id: opts.eventId })));
+  const review = vi.fn(async () => ({ ok: true }));
+  let report = { ok: true, total: 2, okCount: 1, failedCount: 1, coverage: 'degraded', nodes: [{ ok: true, node: 'private-node' }, { ok: false }] };
+  const exec = vi.fn(async args => {
+    expect(args).toEqual(['wifi', 'fleet', '--json']);
+    return { exitCode: 0, json: report };
+  });
+  const run = now => runOperationalWatch({ domains: ['wifi'], now, exec, send, review, stateStore: store, notifyConfig: { os: { enabled: true } } });
+  expect((await run(1000)).actions[0].action).toBe('pending');
+  expect((await run(2000)).actions[0].action).toBe('alerted');
+  expect((await run(3000)).actions[0].action).toBe('deduplicated');
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0][0].respond).toBe(false);
+  expect(JSON.stringify(send.mock.calls)).not.toContain('private-node');
+  report = { ok: true, total: 0, okCount: 0, failedCount: 0, coverage: 'unobserved', nodes: [] };
+  const unknown = await run(4000);
+  expect(unknown.ok).toBe(false);
+  expect(unknown.activeCount).toBe(1);
+  expect(send).toHaveBeenCalledTimes(1);
+  report = { ok: true, total: 2, okCount: 2, failedCount: 0, coverage: 'complete', nodes: [{ ok: true }, { ok: true }] };
+  expect((await run(5000)).actions[0].action).toBe('cleared');
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+describe('operational watch with intentionally inactive owning plugins', () => {
+  it('reports an inactive domain without failing the run and never clears its active alerts', async () => {
+    const store = memoryStore();
+    const send = vi.fn(async opts => opts.channels.map(channel => ({ channel, status: 'accepted', event_id: opts.eventId, incident_id: 'c'.repeat(64) })));
+    const review = vi.fn(async () => ({ ok: true }));
+    const notifyConfig = { os: { enabled: true } };
+
+    // Seed an active lesson-review alert so we can prove the inactive meta-harness domain
+    // cannot clear or fail the run, and that active conditions survive untouched.
+    const lessonExec = vi.fn(async () => ({ exitCode: 0, json: { paused: true, heldUntil: null, fixHoldPaths: [], queue: {} } }));
+    await runOperationalWatch({ domains: ['lesson-review'], now: 1_000, exec: lessonExec, send, review, stateStore: store, notifyConfig });
+    expect(send).toHaveBeenCalledTimes(1);
+
+    const inactiveExec = vi.fn(async args => {
+      const cmd = args.join(' ');
+      if (cmd.startsWith('meta-harness')) {
+        return { exitCode: 1, json: null, error: 'Error executing plugin command: Plugin meta-harness is inactive; run total-recall plugin on meta-harness' };
+      }
+      return { exitCode: 0, json: { paused: true, heldUntil: null, fixHoldPaths: [], queue: {} } };
+    });
+    const result = await runOperationalWatch({
+      domains: ['lesson-review', 'meta-harness', 'auth-quota'], now: 2_000,
+      exec: inactiveExec, send, review, stateStore: store, notifyConfig,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.domains['meta-harness']).toMatchObject({ ok: true, inactive: true, detected: 0, reason: 'owning-plugin-inactive' });
+    expect(result.domains['auth-quota']).toMatchObject({ ok: true, inactive: true, detected: 0, reason: 'owning-plugin-inactive' });
+    expect(result.domains['lesson-review']).toMatchObject({ ok: true, detected: 1 });
+    // The seeded lesson-review alert is deduplicated, not cleared, and no new send occurred.
+    expect(result.actions).toEqual([expect.objectContaining({ key: 'lesson-review:paused', action: 'deduplicated' })]);
+    expect(result.activeCount).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('still fails the run when a domain probe fails for a real reason', async () => {
+    const store = memoryStore();
+    const send = vi.fn(async opts => opts.channels.map(channel => ({ channel, status: 'accepted', event_id: opts.eventId })));
+    const review = vi.fn(async () => ({ ok: true }));
+    const exec = vi.fn(async () => ({ exitCode: 1, json: null, error: 'CLI timed out' }));
+    const result = await runOperationalWatch({
+      domains: ['meta-harness'], now: 1_000, exec, send, review, stateStore: store, notifyConfig: { os: { enabled: true } },
+    });
+    expect(result.ok).toBe(false);
+    expect(result.domains['meta-harness'].ok).toBe(false);
+    expect(result.domains['meta-harness'].inactive).toBeUndefined();
+  });
+});

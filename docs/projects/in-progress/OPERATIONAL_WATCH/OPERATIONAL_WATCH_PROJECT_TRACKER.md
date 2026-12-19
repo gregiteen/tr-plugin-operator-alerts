@@ -33,6 +33,13 @@
 
 ---
 
+
+## Cross-owner AI control integration — 2026-12-17 (IC-v2)
+
+**Proposed interfaces:** IC-02/09. Shared research design: `tr-plugin-ai-safety:research/ai-control-integration-20261217.md` (SHA-256 `f4eb1188083a6fad1fa4992cba21f0324352a68176a0368a95728a4e4e49bf98`).
+
+Extend pure evaluator fixtures stale/unavailable/duplicate/clearance/failure; G2 stop observation, G3 scoped delivery. No real notification or activation. Preserve existing checkboxes and prior receipts; no implementation or closure claimed. Track G0–G5 under existing owner tasks.
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -72,3 +79,8 @@
 | 2026-12-14T04:51:58.779Z | Antigravity | Thoughtfully merged 18 open task(s) from archived sibling project folders into OPERATIONAL_WATCH | Verified zero open tasks lost during one-project-per-repo consolidation |
 - 2026-12-16T03:51:20.740Z — ChatGPT: Align owner release identity for Core SSSS 0.16.0 dependency cohort (86/86 passed; release pending; no standalone plugin publication or deployment.)
 - 2026-12-16T04:48:15.548Z — ChatGPT: Verify SSSS 0.17.0 release candidate (Isolated suite, zero failures; commit and publication pending.)
+- 2026-12-17T10:40:14.416Z — Chat: Added explicit opt-in Wi-Fi coverage watch domain; reused incident deduplication and clearing (14/14 watch tests passed PID 13594 exit 0. Two sustained checks, deduplicated episode, unknown preserves incident, complete clears; no responder or private node identifiers, six default domains unchanged. Mock deliveries only; no release or scheduled activation.)
+- 2026-12-17T12:31:09.041Z — ChatGPT: Refine existing five owner documents with research-backed IC-v2 cross-owner interfaces and gates (Documentation readback and scoped diff check; not implementation acceptance)
+- 2026-12-18T23:32:33.000Z — Antigravity: Fix operational watch false failure when an owning plugin is intentionally inactive (MetaHarness disabled): watch.mjs reports an inactive domain as ok:true/inactive:true (not cleared, not alerting), watch.spec.mjs covers inactive and genuine-failure cases (Pending: run vitest watch.spec.mjs)
+- 2026-12-18T23:36:47.775Z — Antigravity: Verified fix: watch.mjs reports inactive domains as ok:true/inactive:true and never clears active alerts; genuine probe failures still fail the run. Also fixed pre-existing plugin-compliance failure: skills/operator-alerts/SKILL.md version 1.1.19 -> 1.1.20 to match plugin.json (uncommitted prior bump). (total-recall code-quality run --tier full --repo tr-plugin-operator-alerts exit 0: plugin-compliance 0 errors, test 0 errors (watch.spec 16 tests incl. 2 new; total 75 pass))
+- 2026-12-18T23:38:05.865Z — Antigravity: Deployed fixed watch.mjs to cloud (/root/plugins/tr-plugin-operator-alerts/watch.mjs; symlinked from ~/.agent/skills/total-recall/plugins/operator-alerts). Verified dry-run on cloud: ok:true, meta-harness domain ok/inactive, 0 page-alerting defects; remaining would-alert items are real signal (claude/cursor unauthenticated, Cloudroom degraded, MacBook Pro peer blocked). (total-recall alerts watch --dry-run --json on cloud.exitCode 0; output ok:true domains all ok:true)
