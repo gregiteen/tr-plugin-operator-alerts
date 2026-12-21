@@ -1,5 +1,12 @@
 # OPERATIONAL_WATCH — Audit
 
+## Cross-owner AI control integration — 2026-12-17 (IC-v2)
+
+**Proposed interfaces:** IC-02/09. Shared research design: `tr-plugin-ai-safety:research/ai-control-integration-20261217.md` (SHA-256 `f4eb1188083a6fad1fa4992cba21f0324352a68176a0368a95728a4e4e49bf98`).
+
+Partial observations and delivered alert do not establish agent receipt, stop, revocation or correction.
+
+
 Audit Status: Complete
 
 > **Project Prefix**: `OPERATIONAL_WATCH`
@@ -58,3 +65,6 @@ Verified via `total-recall plugin library --json` and live read-only CLI probes 
 
 ## 3. External Operator Gates
 - **Commit, landing, and release/deploy**: Per checkout execution boundaries, commits and landing/release publication are performed outside this isolated worktree by the harness/operator after full Mac mini gate verification passes.
+
+## Optional Wi-Fi coverage
+Added optional Wi-Fi observation-coverage domain to canonical watch. 14/14 watch tests passed, including sustained/dedup/unknown/clear transitions, no identifier leakage, no responder. Existing default six domains unchanged.

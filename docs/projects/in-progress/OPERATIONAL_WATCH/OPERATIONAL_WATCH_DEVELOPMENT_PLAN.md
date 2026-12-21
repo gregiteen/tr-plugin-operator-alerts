@@ -1,5 +1,12 @@
 # OPERATIONAL_WATCH — Development Plan
 
+## Cross-owner AI control integration — 2026-12-17 (IC-v2)
+
+**Proposed interfaces:** IC-02/09. Shared research design: `tr-plugin-ai-safety:research/ai-control-integration-20261217.md` (SHA-256 `f4eb1188083a6fad1fa4992cba21f0324352a68176a0368a95728a4e4e49bf98`).
+
+Extend pure evaluator fixtures stale/unavailable/duplicate/clearance/failure; G2 stop observation, G3 scoped delivery. No real notification or activation.
+
+
 > **Project Prefix**: `OPERATIONAL_WATCH`
 > **Derived From**: [OPERATIONAL_WATCH_ARCHITECTURE.md](OPERATIONAL_WATCH_ARCHITECTURE.md)
 > **Date**: 2026-12-07
@@ -50,3 +57,6 @@
    - `total-recall code-quality run --tier full --json` (runs `plugin-compliance` + `npm run test`)
    - `total-recall alerts watch --dry-run --json` live dry-run verification (no live alerts sent)
 4. Record all verified results and evidence in [OPERATIONAL_WATCH_PROJECT_TRACKER.md](OPERATIONAL_WATCH_PROJECT_TRACKER.md).
+
+## Optional Wi-Fi coverage
+Optional Wi-Fi domain tested with mocked transport and notification delivery; native runtime deployment, live delivery and any explicitly approved cloud scheduling remain pending.

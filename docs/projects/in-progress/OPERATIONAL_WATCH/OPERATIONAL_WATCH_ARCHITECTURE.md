@@ -1,5 +1,12 @@
 # OPERATIONAL_WATCH — Architecture
 
+## Cross-owner AI control integration — 2026-12-17 (IC-v2)
+
+**Proposed interfaces:** IC-02/09. Shared research design: `tr-plugin-ai-safety:research/ai-control-integration-20261217.md` (SHA-256 `f4eb1188083a6fad1fa4992cba21f0324352a68176a0368a95728a4e4e49bf98`).
+
+Alerts advisory observation; Core delivery; Auth/Security/resource owner independent stop; PM tracking. No grants/jobs from alerts.
+
+
 > **Project Prefix**: `OPERATIONAL_WATCH`
 > **Derived From**: [OPERATIONAL_WATCH_AUDIT.md](OPERATIONAL_WATCH_AUDIT.md), [OPERATIONAL_WATCH_PRD.md](OPERATIONAL_WATCH_PRD.md)
 > **Date**: 2026-12-07
@@ -87,3 +94,6 @@ Each detected condition has a deterministic `key` (e.g., `lesson-review:paused`,
 ## 4. JSON Parsing & Non-Zero Exit Handling
 Several verified Total Recall CLIs (e.g., `cloudroom status --json`, `git fleet --json`) exit with status 1 when reporting degraded health while still printing valid structured JSON on stdout, and `lessons status --global` emits an informational log line after the JSON payload.
 The probe runner extracts the structured JSON object from stdout (checking full stdout first, then scanning lines for the first valid JSON object that is not a bare `throttled-fetch` log line) and treats the probe as successful whenever a valid structured payload is parsed.
+
+## Optional Wi-Fi coverage
+Operational Watch calls existing wifi fleet --json; validates aggregate counts and coverage; reuses native watch state, deduplication and clearing. No per-node identifiers in alert payload, no new scheduler.
